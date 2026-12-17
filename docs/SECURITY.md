@@ -64,3 +64,11 @@ The project lives in E:\ZENTRO with its own Git repository, separate from the us
 - **History is preserved:** order items snapshot name and price; `Order.userId` is `Restrict`, so customers with orders cannot be deleted. The shipping address is stored as a snapshot on the order.
 - Rate limit: 10 checkouts per minute per client. Payment: Cash on Delivery only; no card data is ever handled.
 - **Still open:** cancelling and status changes have no HTTP endpoint yet (Phase 10 adds them behind JwtAuthGuard + RolesGuard(ADMIN)).
+
+## Customer account (Phase 9)
+- **No privilege escalation through the profile:** `UpdateProfileDto` accepts only `name` and `phone`; the global whitelist rejects `role`, `email`, `password` and `id` with 400 (tested, and the DB row is checked afterwards).
+- **Password change** requires the current password (bcrypt compare), a different 8–72 character new password, and is rate-limited (5/min). The new hash uses the same cost factor as registration. Tested: new password logs in, old one gets 401.
+- **Known limitation:** tokens are stateless JWTs, so after a password change other devices stay signed in until their token expires (`JWT_EXPIRES_IN`). Revoking them needs a `tokenVersion` column on `User` (a schema change, to be approved first). Recommended before production.
+- **Ownership:** addresses and orders are always filtered by the JWT user id; address update/delete use `updateMany/deleteMany` with `userId` in the filter, so even a race cannot touch another user's row. Foreign ids are 404.
+- **Cancel is atomic:** a customer can cancel only `PENDING` orders; the status change is a conditional update, so a customer cancel racing with the shop confirming the order has exactly one winner (tested 3 rounds) and the stock always matches.
+- Frontend: the checkout "saved address" picker only fills the form; the server still validates everything again and prices the order itself.

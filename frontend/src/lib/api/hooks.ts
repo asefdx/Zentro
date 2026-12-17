@@ -1,8 +1,8 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, ApiError } from "./client";
-import type { Cart, Order, Quote, ShippingAddress, User } from "./types";
+import { api, ApiError, apiList } from "./client";
+import type { Address, Cart, Order, Quote, ShippingAddress, User } from "./types";
 
 // ---- auth -----------------------------------------------------------------
 
@@ -133,4 +133,82 @@ export function useOrder(id: string) {
     queryFn: () => api<Order>(`/orders/${id}`),
     enabled: !!me,
   });
+}
+
+// ---- my orders ----------------------------------------------------------------
+
+export function useOrders(page: number, limit = 10) {
+  const { data: me } = useMe();
+  return useQuery({
+    queryKey: ["orders", page, limit],
+    queryFn: () => apiList<Order>(`/orders/my-orders?page=${page}&limit=${limit}`),
+    enabled: !!me,
+    placeholderData: (previous) => previous,
+  });
+}
+
+export function useCancelOrder() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<Order>(`/orders/${id}/cancel`, { method: "POST" }),
+    onSuccess: (order) => {
+      qc.setQueryData(["order", order.id], order);
+      qc.invalidateQueries({ queryKey: ["orders"] });
+    },
+    // The shop may have confirmed the order a moment ago: show its real status.
+    onError: (_e, id) => {
+      qc.invalidateQueries({ queryKey: ["order", id] });
+      qc.invalidateQueries({ queryKey: ["orders"] });
+    },
+  });
+}
+
+// ---- profile -------------------------------------------------------------------
+
+export function useUpdateProfile() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { name: string; phone: string | null }) => api<User>("/users/me", { method: "PATCH", json: v }),
+    onSuccess: (user) => qc.setQueryData(["me"], user),
+  });
+}
+
+export function useChangePassword() {
+  return useMutation({
+    mutationFn: (v: { currentPassword: string; newPassword: string }) =>
+      api<{ message: string }>("/users/me/password", { method: "PATCH", json: v }),
+  });
+}
+
+// ---- address book ----------------------------------------------------------------
+
+export function useAddresses() {
+  const { data: me } = useMe();
+  return useQuery({
+    queryKey: ["addresses"],
+    queryFn: () => api<Address[]>("/addresses"),
+    enabled: !!me,
+  });
+}
+
+function useAddressMutation<V>(fn: (v: V) => Promise<unknown>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["addresses"] }),
+  });
+}
+
+export function useCreateAddress() {
+  return useAddressMutation((v: ShippingAddress) => api<Address>("/addresses", { method: "POST", json: v }));
+}
+
+export function useUpdateAddress() {
+  return useAddressMutation((v: { id: string; address: ShippingAddress }) =>
+    api<Address>(`/addresses/${v.id}`, { method: "PATCH", json: v.address }),
+  );
+}
+
+export function useDeleteAddress() {
+  return useAddressMutation((id: string) => api<null>(`/addresses/${id}`, { method: "DELETE" }));
 }

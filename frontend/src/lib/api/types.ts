@@ -1,3 +1,5 @@
+import type { DIVISIONS } from "@/lib/address-schema";
+
 export interface User {
   id: string;
   name: string;
@@ -33,10 +35,11 @@ export interface Cart {
   hasIssues: boolean;
 }
 
+
 export interface ShippingAddress {
   recipientName: string;
   phone: string;
-  division: string;
+  division: (typeof DIVISIONS)[number];
   district: string;
   area: string;
   streetAddress: string;
@@ -71,4 +74,8 @@ export interface Quote {
   shippingFee: string;
   total: string;
   hasIssues: boolean;
+}
+
+export interface Address extends ShippingAddress {
+  id: string;
 }

@@ -149,13 +149,22 @@ export class OrdersService {
    * Delivering a Cash on Delivery order marks it as paid (the courier has collected the cash).
    * Used by the admin order endpoints (Phase 10).
    */
-  async changeStatus(orderId: string, to: OrderStatus): Promise<OrderView> {
+  async changeStatus(
+    orderId: string,
+    to: OrderStatus,
+    guard: { userId?: string; onlyFrom?: OrderStatus } = {},
+  ): Promise<OrderView> {
     return this.prisma.$transaction(async (tx) => {
-      const order = await tx.order.findUnique({
-        where: { id: orderId },
+      const order = await tx.order.findFirst({
+        where: { id: orderId, ...(guard.userId ? { userId: guard.userId } : {}) },
         include: ORDER_INCLUDE,
       });
       if (!order) throw new NotFoundException('Order not found');
+      if (guard.onlyFrom && order.orderStatus !== guard.onlyFrom) {
+        throw new ConflictException(
+          `This order is already ${order.orderStatus.toLowerCase()} and can no longer be changed here`,
+        );
+      }
       assertTransition(order.orderStatus, to);
 
       // Conditional update: if another admin changed the status meanwhile, this matches 0 rows.
@@ -188,6 +197,15 @@ export class OrdersService {
       });
       return this.toView(updated);
     });
+  }
+
+  /**
+   * A customer may cancel their OWN order, but only while it is still PENDING (before the shop
+   * has confirmed it). Later cancellations go through the shop. Stock is returned by changeStatus.
+   * If the shop confirms the order at the same moment, exactly one of the two wins (409 here).
+   */
+  cancelForUser(userId: string, orderId: string): Promise<OrderView> {
+    return this.changeStatus(orderId, 'CANCELLED', { userId, onlyFrom: 'PENDING' });
   }
 
   private async createOrderInTransaction(

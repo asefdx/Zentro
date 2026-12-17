@@ -1,27 +1,26 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { useState } from "react";
 import { CheckCircle2 } from "lucide-react";
+import { toast } from "sonner";
+import { OrderStatusBadge } from "@/components/account/order-status-badge";
+import { ConfirmationDialog } from "@/components/common/confirmation-dialog";
 import { EmptyState } from "@/components/common/empty-state";
 import { ErrorState } from "@/components/common/error-state";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api/client";
-import { useMe, useOrder } from "@/lib/api/hooks";
+import { useCancelOrder, useMe, useOrder } from "@/lib/api/hooks";
 import { formatMoney } from "@/lib/format";
-
-const STATUS_LABEL: Record<string, string> = {
-  PENDING: "Pending",
-  CONFIRMED: "Confirmed",
-  PROCESSING: "Processing",
-  SHIPPED: "Shipped",
-  DELIVERED: "Delivered",
-  CANCELLED: "Cancelled",
-};
 
 export function OrderView({ id }: { id: string }) {
   const me = useMe();
   const order = useOrder(id);
+  const cancel = useCancelOrder();
+  const justPlaced = useSearchParams().get("placed") === "1";
+  const [confirmCancel, setConfirmCancel] = useState(false);
 
   if (me.isPending || (me.data && order.isPending)) return <Skeleton className="h-96 w-full rounded-2xl" />;
   if (!me.data) {
@@ -38,15 +37,26 @@ export function OrderView({ id }: { id: string }) {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div className="flex flex-col items-center gap-2 rounded-2xl border bg-card p-6 text-center">
-        <CheckCircle2 className="size-12 text-green-600" />
-        <h1 className="text-2xl font-bold">Thank you! Your order is placed</h1>
+        {justPlaced && o.orderStatus === "PENDING" ? (
+          <>
+            <CheckCircle2 className="size-12 text-green-600" />
+            <h1 className="text-2xl font-bold">Thank you! Your order is placed</h1>
+          </>
+        ) : (
+          <h1 className="text-2xl font-bold">Order details</h1>
+        )}
         <p className="text-sm text-muted-foreground">
           Order number <span className="font-mono font-semibold text-foreground">{o.orderNumber}</span>
         </p>
-        <p className="text-sm text-muted-foreground">
-          Status: <span className="font-medium text-foreground">{STATUS_LABEL[o.orderStatus] ?? o.orderStatus}</span> ·
-          Payment: Cash on Delivery ({o.paymentStatus === "PAID" ? "paid" : "pay when it arrives"})
+        <p className="flex flex-wrap items-center justify-center gap-2 text-sm text-muted-foreground">
+          <OrderStatusBadge status={o.orderStatus} />
+          <span>Cash on Delivery ({o.paymentStatus === "PAID" ? "paid" : "pay when it arrives"})</span>
         </p>
+        {o.orderStatus === "PENDING" && (
+          <Button variant="outline" size="sm" className="mt-2" onClick={() => setConfirmCancel(true)} disabled={cancel.isPending}>
+            {cancel.isPending ? "Cancelling…" : "Cancel order"}
+          </Button>
+        )}
       </div>
 
       <section className="rounded-2xl border bg-card p-5">
@@ -72,7 +82,25 @@ export function OrderView({ id }: { id: string }) {
         <p className="text-muted-foreground">{a.streetAddress}, {a.area}, {a.district}, {a.division}</p>
       </section>
 
-      <Link href="/products" className={`${buttonVariants()} w-full sm:w-auto`}>Continue shopping</Link>
+      <div className="flex flex-wrap gap-2">
+        <Link href="/products" className={buttonVariants()}>Continue shopping</Link>
+        <Link href="/account/orders" className={buttonVariants({ variant: "outline" })}>All my orders</Link>
+      </div>
+
+      <ConfirmationDialog
+        open={confirmCancel}
+        onOpenChange={setConfirmCancel}
+        title="Cancel this order?"
+        description="The items go back to stock and you will not be charged. This cannot be undone."
+        confirmLabel="Cancel order"
+        destructive
+        onConfirm={() =>
+          cancel.mutate(o.id, {
+            onSuccess: () => toast.success("Order cancelled"),
+            onError: (e) => toast.error(e.message),
+          })
+        }
+      />
     </div>
   );
 }

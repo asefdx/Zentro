@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   HttpStatus,
   Param,
   ParseUUIDPipe,
@@ -72,6 +73,18 @@ export class OrdersController {
   async myOrders(@CurrentUser() user: SafeUser, @Query() query: OrderListQueryDto) {
     const { items, meta } = await this.orders.listForUser(user.id, query.page, query.limit);
     return { data: items, meta };
+  }
+
+  @Post(':id/cancel')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Cancel my order',
+    description: 'Only while the order is still PENDING. The stock is put back.',
+  })
+  @ApiNotFoundResponse({ description: 'Not one of my orders' })
+  @ApiConflictResponse({ description: 'The order is no longer pending' })
+  async cancel(@CurrentUser() user: SafeUser, @Param('id', ParseUUIDPipe) id: string) {
+    return { data: await this.orders.cancelForUser(user.id, id) };
   }
 
   @Get(':id')

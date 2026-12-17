@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
 import { toast } from "sonner";
 import { AlertTriangle, Banknote } from "lucide-react";
 import { FieldError } from "@/components/auth/auth-card";
@@ -13,43 +12,19 @@ import { ErrorState } from "@/components/common/error-state";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useCart, useMe, usePlaceOrder, useQuote } from "@/lib/api/hooks";
+import { useAddresses, useCart, useMe, usePlaceOrder, useQuote } from "@/lib/api/hooks";
+import type { Cart, User } from "@/lib/api/types";
+import { addressSchema, DIVISIONS, type AddressValues } from "@/lib/address-schema";
 import { formatMoney } from "@/lib/format";
-
-const DIVISIONS = ["Barishal", "Chattogram", "Dhaka", "Khulna", "Mymensingh", "Rajshahi", "Rangpur", "Sylhet"] as const;
-// Same rules as the backend (it validates again; this is only for quick feedback).
-const BD_PHONE = /^(?:\+?88)?01[3-9]\d{8}$/;
-
-const schema = z.object({
-  recipientName: z.string().trim().min(2, "Enter the recipient's name").max(100),
-  phone: z.string().trim().regex(BD_PHONE, "Enter a valid mobile number, e.g. 01712345678"),
-  division: z.enum(DIVISIONS, { message: "Choose a division" }),
-  district: z.string().trim().min(2, "Enter your district").max(60),
-  area: z.string().trim().min(2, "Enter your area or thana").max(100),
-  streetAddress: z.string().trim().min(5, "Enter house, road and other details").max(300),
-});
-type Values = z.infer<typeof schema>;
 
 const selectClass =
   "h-8 w-full rounded-lg border border-input bg-transparent px-2 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm";
 
 export function CheckoutView() {
-  const router = useRouter();
   const me = useMe();
   const cart = useCart();
+  // Lives here (not in the form) so the order state survives the cart becoming empty after success.
   const placeOrder = usePlaceOrder();
-
-  const {
-    register,
-    handleSubmit,
-    control,
-    formState: { errors },
-  } = useForm<Values>({
-    resolver: zodResolver(schema),
-    defaultValues: { recipientName: me.data?.name ?? "", phone: me.data?.phone ?? "", division: "Dhaka", district: "Dhaka" },
-  });
-  const district = useWatch({ control, name: "district" }) ?? "";
-  const quote = useQuote(district);
 
   if (me.isPending || (me.data && cart.isPending)) return <CheckoutSkeleton />;
   if (!me.data) {
@@ -75,8 +50,27 @@ export function CheckoutView() {
       />
     );
   }
+  // The form mounts only now, when the user and cart are loaded, so its default values are right.
+  return <CheckoutForm user={me.data} cart={data} placeOrder={placeOrder} />;
+}
 
-  function onSubmit(values: Values) {
+function CheckoutForm({ user, cart: data, placeOrder }: { user: User; cart: Cart; placeOrder: ReturnType<typeof usePlaceOrder> }) {
+  const router = useRouter();
+  const {
+    register,
+    handleSubmit,
+    setValue,
+    control,
+    formState: { errors },
+  } = useForm<AddressValues>({
+    resolver: zodResolver(addressSchema),
+    defaultValues: { recipientName: user.name, phone: user.phone ?? "", division: "Dhaka", district: "Dhaka" },
+  });
+  const district = useWatch({ control, name: "district" }) ?? "";
+  const quote = useQuote(district);
+  const saved = useAddresses();
+
+  function onSubmit(values: AddressValues) {
     // One key per checkout attempt, created on submit (never during render) and reused when the
     // same attempt is sent again (double click, retry after a network drop): the server then
     // returns the same order instead of creating a second one. A failed attempt created no order.
@@ -86,7 +80,7 @@ export function CheckoutView() {
       {
         onSuccess: (order) => {
           toast.success("Order placed!");
-          router.push(`/orders/${order.id}`);
+          router.push(`/orders/${order.id}?placed=1`);
         },
         onError: (e) => toast.error(e.message),
       },
@@ -99,6 +93,33 @@ export function CheckoutView() {
       <div className="space-y-6">
         <section className="rounded-2xl border bg-card p-5" aria-labelledby="addr">
           <h2 id="addr" className="mb-4 text-lg font-bold">Delivery address</h2>
+          {saved.data && saved.data.length > 0 && (
+            <div className="mb-4">
+              <label htmlFor="saved" className="mb-1 block text-sm font-medium">Use a saved address</label>
+              <select
+                id="saved"
+                className={selectClass}
+                defaultValue=""
+                onChange={(e) => {
+                  const a = saved.data.find((x) => x.id === e.target.value);
+                  if (!a) return;
+                  // setValue writes straight into the inputs (reset() does not refresh them under the React Compiler).
+                  const opts = { shouldValidate: true, shouldDirty: true } as const;
+                  setValue("recipientName", a.recipientName, opts);
+                  setValue("phone", a.phone, opts);
+                  setValue("division", a.division, opts);
+                  setValue("district", a.district, opts);
+                  setValue("area", a.area, opts);
+                  setValue("streetAddress", a.streetAddress, opts);
+                }}
+              >
+                <option value="">Choose…</option>
+                {saved.data.map((a) => (
+                  <option key={a.id} value={a.id}>{a.recipientName} — {a.area}, {a.district}</option>
+                ))}
+              </select>
+            </div>
+          )}
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Recipient name" error={errors.recipientName?.message}>
               <Input id="recipientName" autoComplete="name" aria-invalid={!!errors.recipientName} {...register("recipientName")} />

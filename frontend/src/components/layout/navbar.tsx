@@ -48,6 +48,8 @@ export function Navbar() {
             </ul>
             <div className="mt-4 flex flex-col gap-1 border-t px-4 pt-4">
               <Link href="/login" className="rounded-lg px-3 py-2 hover:bg-accent">Login / Register</Link>
+              <Link href="/account" className="rounded-lg px-3 py-2 hover:bg-accent">My account</Link>
+              <Link href="/account/orders" className="rounded-lg px-3 py-2 hover:bg-accent">My orders</Link>
               <Link href="/cart" className="rounded-lg px-3 py-2 hover:bg-accent">My cart</Link>
             </div>
           </SheetContent>

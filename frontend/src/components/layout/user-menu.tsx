@@ -24,9 +24,9 @@ export function UserMenu() {
 
   return (
     <div className="hidden items-center gap-1 sm:flex">
-      <span className="max-w-32 truncate px-2 text-sm font-medium" title={me.email}>
-        {me.name}
-      </span>
+      <Link href="/account" className="flex max-w-40 items-center gap-2 truncate rounded-full px-3 py-2 text-sm font-medium hover:bg-accent" title={me.email}>
+        <User className="size-4 shrink-0" /> <span className="truncate">{me.name}</span>
+      </Link>
       <button
         type="button"
         onClick={() =>

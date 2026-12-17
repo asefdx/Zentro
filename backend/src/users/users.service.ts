@@ -1,6 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
+import bcrypt from 'bcrypt';
+import { BCRYPT_ROUNDS } from '../auth/auth.constants.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { Role } from '../generated/prisma/enums.js';
+import type { UpdateProfileDto } from './dto/update-profile.dto.js';
 
 /** A user without the password hash. This is the only shape that leaves the service layer. */
 export interface SafeUser {
@@ -55,6 +58,36 @@ export class UsersService {
         role: 'CUSTOMER',
       },
       select: SAFE_USER_SELECT,
+    });
+  }
+
+  /** Name and phone only. `phone: null` removes the number. Never touches email, role or password. */
+  updateProfile(id: string, dto: UpdateProfileDto): Promise<SafeUser> {
+    return this.prisma.user.update({
+      where: { id },
+      data: {
+        ...(dto.name !== undefined ? { name: dto.name } : {}),
+        ...(dto.phone !== undefined ? { phone: dto.phone } : {}),
+      },
+      select: SAFE_USER_SELECT,
+    });
+  }
+
+  /**
+   * Changes the password after checking the current one. A wrong current password is a 400 (not
+   * 401), because the person IS signed in: a 401 would make the app think the session expired.
+   */
+  async changePassword(id: string, currentPassword: string, newPassword: string): Promise<void> {
+    const user = await this.prisma.user.findUnique({ where: { id }, select: { password: true } });
+    if (!user || !(await bcrypt.compare(currentPassword, user.password))) {
+      throw new BadRequestException('Your current password is incorrect');
+    }
+    if (currentPassword === newPassword) {
+      throw new BadRequestException('Choose a new password that is different from the current one');
+    }
+    await this.prisma.user.update({
+      where: { id },
+      data: { password: await bcrypt.hash(newPassword, BCRYPT_ROUNDS) },
     });
   }
 }

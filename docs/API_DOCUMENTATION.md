@@ -82,6 +82,21 @@ Money fields are strings with 2 decimals (`"1150.50"`), computed on the server f
 
 A line that belongs to another user is reported as 404 (never 403), so ids cannot be probed. Stock is checked when adding/updating and checked again inside the checkout transaction (Phase 8): the cart is not a reservation.
 
+### Customer account (Phase 9)
+All routes need a signed-in user.
+
+| Method & path | Body | Notes |
+|---|---|---|
+| `PATCH /api/users/me` | `{ name?, phone? }` | `phone: null` removes the number. **Only** name and phone: `email`, `role`, `password`, `id` are rejected with 400. Returns the user (never the password hash). |
+| `PATCH /api/users/me/password` | `{ currentPassword, newPassword }` | New password 8–72 chars and different from the current one. A wrong current password is **400** (not 401, the person is signed in). 5/min. |
+| `GET /api/addresses` | — | My saved addresses (`id, recipientName, phone, division, district, area, streetAddress`). |
+| `POST /api/addresses` | same fields as the checkout address | Max **5** per customer (409 on the 6th). |
+| `PATCH /api/addresses/:id` | any subset of the fields | Each sent field is validated like on create. |
+| `DELETE /api/addresses/:id` | — | 204. |
+| `POST /api/orders/:id/cancel` | — | Customer cancels **their own** order, only while `PENDING`. Stock is returned. 409 if the shop already confirmed it; 404 for someone else's order. |
+
+Another customer's address or order is always 404 (never 403). Saved addresses are only a convenience for filling the checkout form; an order stores its own address snapshot.
+
 ### Orders & checkout (Phase 8)
 All routes need a signed-in user. Money is a string with 2 decimals. Response: `{ data: Order }` (lists add `meta`).
 
