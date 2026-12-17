@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronRight, ShoppingCart } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { ProductGallery } from "@/components/product/product-gallery";
 import { ProductGrid } from "@/components/product/product-grid";
 import { PriceDisplay } from "@/components/product/price-display";
 import { RatingStars } from "@/components/product/rating-stars";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { AddToCart } from "@/components/cart/add-to-cart";
 import {
   getCategoryBySlug,
   getProductBySlug,
@@ -83,12 +83,8 @@ export default async function ProductDetailPage({ params }: PageProps<"/products
           </div>
           <p className="leading-relaxed text-muted-foreground">{product.description}</p>
           <div className="space-y-2 border-t pt-5">
-            <Button size="lg" disabled className="w-full sm:w-auto">
-              <ShoppingCart className="size-4" /> Add to cart
-            </Button>
-            <p className="text-xs text-muted-foreground">
-              Cart and checkout will be enabled in an upcoming release. Cash on Delivery supported.
-            </p>
+            <AddToCart slug={product.slug} stock={product.stock} />
+            <p className="text-xs text-muted-foreground">Cash on Delivery available.</p>
           </div>
         </div>
       </div>

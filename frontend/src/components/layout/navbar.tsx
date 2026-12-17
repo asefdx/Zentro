@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { Menu, User } from "lucide-react";
+import { Menu } from "lucide-react";
 import { Logo } from "./logo";
 import { SearchBar } from "./search-bar";
 import { CategoryNavigation } from "./category-navigation";
 import { CartButton } from "@/components/product/cart-button";
+import { UserMenu } from "./user-menu";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -45,6 +46,10 @@ export function Navbar() {
                 </li>
               ))}
             </ul>
+            <div className="mt-4 flex flex-col gap-1 border-t px-4 pt-4">
+              <Link href="/login" className="rounded-lg px-3 py-2 hover:bg-accent">Login / Register</Link>
+              <Link href="/cart" className="rounded-lg px-3 py-2 hover:bg-accent">My cart</Link>
+            </div>
           </SheetContent>
         </Sheet>
         <Logo />
@@ -52,12 +57,7 @@ export function Navbar() {
           <SearchBar />
         </div>
         <div className="ml-auto flex items-center gap-1">
-          <Link
-            href="/login"
-            className="hidden items-center gap-2 rounded-full px-3 py-2 text-sm font-medium hover:bg-accent sm:flex"
-          >
-            <User className="size-4" /> Login
-          </Link>
+          <UserMenu />
           <CartButton />
         </div>
       </div>

@@ -63,9 +63,51 @@ Images live in the public Supabase Storage bucket `product-images`; the database
 - Public product endpoints return `images[]` sorted by `sortOrder`; each `url` can be used directly with `next/image` (host `*.supabase.co` is already allowed in `frontend/next.config.ts`).
 - Deleting a never-ordered product also removes its stored files; a product that is only deactivated keeps its images.
 
+### Cart (Phase 7)
+All cart routes need a signed-in user (cookie); anonymous → 401. Every response returns the **whole updated cart** as `{ data: Cart }`:
+
+```
+Cart = { items: CartLine[], totalItems, subtotal, hasIssues }
+CartLine = { id, productId, quantity, available, issue, unitPrice, lineTotal,
+             product: { id, name, slug, stock, image, compareAtPrice } }
+```
+Money fields are strings with 2 decimals (`"1150.50"`), computed on the server from **current database prices** with exact decimal arithmetic; the client can never send a price. `subtotal` only counts lines with `available: true`. A line is unavailable (`issue` explains why) when its product was deactivated or has less stock than the cart quantity; `hasIssues` is then true.
+
+| Method & path | Body | Notes |
+|---|---|---|
+| `GET /api/cart` | — | Empty cart → `items: []`, `subtotal: "0.00"`. |
+| `POST /api/cart` | `{ productId, quantity? }` | `quantity` 1–99 (default 1). Adding a product already in the cart adds to its quantity (one line per product). 404 if the product does not exist or is inactive; 409 `Only N of X left in stock` when the resulting quantity exceeds stock. 400 for any other field (e.g. `price`, `userId`). |
+| `PATCH /api/cart/:id` | `{ quantity }` | Replaces the quantity (1–99, ≤ stock). `:id` is the cart line id. |
+| `DELETE /api/cart/:id` | — | Removes one line. |
+
+A line that belongs to another user is reported as 404 (never 403), so ids cannot be probed. Stock is checked when adding/updating and checked again inside the checkout transaction (Phase 8): the cart is not a reservation.
+
+### Orders & checkout (Phase 8)
+All routes need a signed-in user. Money is a string with 2 decimals. Response: `{ data: Order }` (lists add `meta`).
+
+```
+Order = { id, orderNumber ("ZEN-20261217-7K3M9Q"), orderStatus, paymentMethod: "COD", paymentStatus,
+          subtotal, shippingFee, total, shippingAddress, createdAt, updatedAt,
+          items: [{ id, productId|null, productName, productPrice, quantity, subtotal }] }
+```
+Item name/price are **snapshots**: later renames or price changes never alter a placed order.
+
+| Method & path | Notes |
+|---|---|
+| `GET /api/orders/quote?district=Dhaka` | Preview `{ itemCount, subtotal, shippingFee, total, hasIssues }` for the current cart. Changes nothing. Empty cart → all `0.00`. |
+| `POST /api/orders` | Body `{ shippingAddress: { recipientName, phone, division, district, area, streetAddress }, paymentMethod: "COD", idempotencyKey: <uuid> }`. **201** with the new order; **200** with the *original* order if the same `idempotencyKey` is sent again. 400: empty cart, invalid address/phone/division, **any extra field** (e.g. `total`, `price`, `userId`, `orderStatus`). 409: a product is out of stock / inactive / just changed price (nothing is saved). Rate limit 10/min. |
+| `GET /api/orders/my-orders?page&limit` | My orders, newest first (`limit` ≤ 50). |
+| `GET /api/orders/:id` | One of my orders. Someone else's order → 404 (never 403). |
+
+**Rules (all enforced on the server)**
+- Shipping: ৳60 when `district` is Dhaka (case-insensitive), ৳120 elsewhere (`src/orders/shipping.ts`). Total = subtotal + shipping.
+- Checkout runs in **one Prisma transaction**: re-reads the cart, re-checks stock/active/price, reduces stock with a conditional `UPDATE … WHERE stock >= qty`, creates the order and items, clears the cart. Any failure rolls everything back.
+- COD orders start `PENDING` / `UNPAID`; they become `PAID` only when moved to `DELIVERED`.
+- Status flow: `PENDING → CONFIRMED → PROCESSING → SHIPPED → DELIVERED`; `CANCELLED` is allowed from PENDING, CONFIRMED and PROCESSING (stock is returned). `DELIVERED`/`CANCELLED` are final. The transition logic is implemented and tested (`OrdersService.changeStatus`); the admin HTTP endpoints arrive in Phase 10.
+
 Only implemented endpoints are listed here.
 
 ## Planned (see master prompt §17)
-Cart: CRUD · Orders: create, my-orders, by id · Admin: dashboard, orders, order status, customers.
+Admin: dashboard, orders, order status (uses `OrdersService.changeStatus`), customers.
 
 Response format (planned): success `{ data, meta? }`; error `{ statusCode, message, error }`.

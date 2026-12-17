@@ -1,8 +1,12 @@
+"use client";
+
 import Link from "next/link";
 import { ShoppingCart } from "lucide-react";
+import { useCart } from "@/lib/api/hooks";
 
-// Static for Phase 2; the live count is connected in Phase 7/11.
-export function CartButton({ count = 0 }: { count?: number }) {
+export function CartButton() {
+  const { data: cart } = useCart();
+  const count = cart?.totalItems ?? 0;
   return (
     <Link
       href="/cart"
@@ -12,7 +16,7 @@ export function CartButton({ count = 0 }: { count?: number }) {
       <ShoppingCart className="size-5" />
       {count > 0 && (
         <span className="absolute -right-0.5 -top-0.5 grid min-w-5 place-items-center rounded-full bg-primary px-1 text-[11px] font-bold text-primary-foreground">
-          {count}
+          {count > 99 ? "99+" : count}
         </span>
       )}
     </Link>

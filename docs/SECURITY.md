@@ -48,3 +48,19 @@ The project lives in E:\ZENTRO with its own Git repository, separate from the us
 - The storage path is generated server-side from a UUID, so file names and path traversal tricks from the client have no effect. A file is removed again if its database row cannot be saved.
 - The bucket itself also enforces 5 MB and the three MIME types as a second line of defence.
 - Known limits: images are not re-encoded or virus-scanned (magic bytes prove the format starts correctly, not that the whole file is a harmless image); public bucket URLs are guessable only through random UUIDs but are not secret; no per-admin upload rate limit beyond the global 100 requests/minute.
+
+## Cart (Phase 7)
+- Prices, line totals and the subtotal are calculated in `CartService` from database prices with `Prisma.Decimal`; the request DTOs have no price field and unknown fields are rejected (400), so a client cannot send or tamper with prices. An e2e test also proves a later price change shows up in the cart immediately.
+- Every cart query is scoped by the authenticated user's id (from the JWT, never from the request body). Another user's line is a 404; e2e tests cover read/update/delete across two users.
+- Stock and `isActive` are validated server-side on add and update. The cart is **not** a stock reservation: Phase 8 must re-check stock and prices inside the checkout transaction.
+- Frontend: the login token is in an httpOnly cookie (never in JavaScript, localStorage or the URL). The post-login `?next=` redirect only accepts paths on this site (`/...`, not `//host` or full URLs), preventing open redirects.
+
+## Checkout & orders (Phase 8)
+- **No client-controlled money:** `CreateOrderDto` has no price/total/shipping/user/status fields and unknown fields are rejected (400). Prices come from the database inside the checkout transaction; shipping from `calculateShippingFee`.
+- **Overselling is impossible:** stock is reduced with a conditional update (`stock >= quantity`, same price, still active). A concurrency e2e test sends two checkouts for the last item at the same moment: exactly one succeeds, stock ends at 0.
+- **All-or-nothing:** one transaction; a test proves that when the second item fails, the first item's stock is unchanged and no order exists. Products are locked in a fixed (id) order to avoid deadlocks between two checkouts.
+- **Duplicate submissions:** `idempotencyKey` is unique per user; sending it twice (even simultaneously) returns the same order and takes stock once (tested).
+- **Privacy:** orders are always filtered by the JWT user id; another customer's order is 404, so ids cannot be probed. Order numbers use random characters (not a counter), so they cannot be guessed or used to estimate sales.
+- **History is preserved:** order items snapshot name and price; `Order.userId` is `Restrict`, so customers with orders cannot be deleted. The shipping address is stored as a snapshot on the order.
+- Rate limit: 10 checkouts per minute per client. Payment: Cash on Delivery only; no card data is ever handled.
+- **Still open:** cancelling and status changes have no HTTP endpoint yet (Phase 10 adds them behind JwtAuthGuard + RolesGuard(ADMIN)).
