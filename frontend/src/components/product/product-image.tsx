@@ -31,7 +31,6 @@ export function ProductImage({
       fill
       sizes={sizes}
       priority={priority}
-      unoptimized
       onError={() => setFailed(true)}
       className="object-cover transition-transform duration-300 group-hover:scale-105"
     />

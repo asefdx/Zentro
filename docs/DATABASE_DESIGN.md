@@ -20,3 +20,6 @@ Allowed status transitions: PENDING→CONFIRMED|CANCELLED; CONFIRMED→PROCESSIN
 Added field beyond spec: `Order.idempotencyKey` (to prevent duplicate submissions) — clear requirement.
 
 Seed: 8 categories, 30+ BDT products, images, dev-only admin from env vars (`SEED_ADMIN_EMAIL/PASSWORD`), refused when NODE_ENV=production.
+
+## Implemented (Phase 3)
+Schema in `backend/prisma/schema.prisma`; migration `prisma/migrations/20261217161346_init` also adds CHECK constraints (Product.stock >= 0, Product.price >= 0, CartItem/OrderItem.quantity >= 1) and enables Row Level Security (no policies) on every table. Commands: `npm run prisma:migrate`, `npm run db:seed`.

@@ -1,7 +1,13 @@
-import type { Category, Product } from "./types";
+import type { Category, ImageCredit, Product } from "./types";
+import productImages from "./product-images.json";
 
 // TEMPORARY mock data for Phase 2. Replaced by real API data in Phase 11.
-// Images are stand-in photos (picsum.photos); real product images arrive with the seed/Storage phases.
+// Photos come from Pexels via `npm run images:fetch` (see docs/IMAGE_SOURCES.md).
+// Products without a fetched photo show a local placeholder. Production images move to Supabase Storage.
+
+type FetchedImage = ImageCredit & { url: string };
+const fetchedImages = productImages as Record<string, FetchedImage[]>;
+const PLACEHOLDER = "/placeholder-product.svg";
 
 export const categories: Category[] = [
   { id: "c1", name: "Electronics", slug: "electronics", description: "Phones, audio, and smart gadgets." },
@@ -62,6 +68,7 @@ function slugify(text: string): string {
 export const products: Product[] = rows.map(
   ([name, categorySlug, price, compare, stock, rating, reviewCount, description], i) => {
     const slug = slugify(name);
+    const photos = fetchedImages[slug] ?? [];
     return {
       id: `p${i + 1}`,
       name,
@@ -73,7 +80,12 @@ export const products: Product[] = rows.map(
       categorySlug,
       rating,
       reviewCount,
-      images: [1, 2, 3].map((n) => `https://picsum.photos/seed/${slug}-${n}/800/800`),
+      images: photos.length ? photos.map((p) => p.url) : [PLACEHOLDER],
+      imageCredits: photos.map(({ photographer, photographerUrl, sourceUrl }) => ({
+        photographer,
+        photographerUrl,
+        sourceUrl,
+      })),
     };
   },
 );

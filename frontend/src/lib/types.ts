@@ -15,6 +15,14 @@ export interface Product {
   stock: number;
   categorySlug: string;
   images: string[];
+  /** Photo attribution for each image (when the source asks for credit). */
+  imageCredits?: ImageCredit[];
   rating: number;
   reviewCount: number;
+}
+
+export interface ImageCredit {
+  photographer: string;
+  photographerUrl: string;
+  sourceUrl: string;
 }

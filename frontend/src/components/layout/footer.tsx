@@ -42,7 +42,8 @@ export function Footer() {
         </div>
       </div>
       <div className="border-t py-4 text-center text-xs text-muted-foreground">
-        © ZENTRO. All rights reserved.
+        © ZENTRO. All rights reserved. Photos provided by{" "}
+        <a href="https://www.pexels.com" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary">Pexels</a>.
       </div>
     </footer>
   );

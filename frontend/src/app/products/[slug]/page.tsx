@@ -48,7 +48,26 @@ export default async function ProductDetailPage({ params }: PageProps<"/products
       </nav>
 
       <div className="grid gap-8 lg:grid-cols-2">
-        <ProductGallery images={product.images} name={product.name} />
+        <div className="space-y-2">
+          <ProductGallery images={product.images} name={product.name} />
+          {product.imageCredits && product.imageCredits.length > 0 && (
+            <p className="text-xs text-muted-foreground">
+              Photos by{" "}
+              {product.imageCredits.map((c, i) => (
+                <span key={c.sourceUrl}>
+                  {i > 0 && ", "}
+                  <a href={c.photographerUrl} target="_blank" rel="noopener noreferrer" className="underline hover:text-primary">
+                    {c.photographer}
+                  </a>
+                </span>
+              ))}{" "}
+              on{" "}
+              <a href="https://www.pexels.com" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary">
+                Pexels
+              </a>
+            </p>
+          )}
+        </div>
         <div className="space-y-5">
           <h1 className="text-2xl font-bold sm:text-3xl">{product.name}</h1>
           <RatingStars rating={product.rating} reviewCount={product.reviewCount} size={18} />
