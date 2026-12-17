@@ -1,0 +1,72 @@
+import Link from "next/link";
+import { Menu, User } from "lucide-react";
+import { Logo } from "./logo";
+import { SearchBar } from "./search-bar";
+import { CategoryNavigation } from "./category-navigation";
+import { CartButton } from "@/components/product/cart-button";
+import { Button } from "@/components/ui/button";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
+import { categories } from "@/lib/mock-data";
+
+export function Navbar() {
+  return (
+    <header className="sticky top-0 z-40 border-b bg-background/95 shadow-sm backdrop-blur">
+      <div className="bg-foreground text-xs text-background">
+        <p className="mx-auto max-w-7xl px-4 py-1.5 text-center">
+          Cash on Delivery available all over Bangladesh
+        </p>
+      </div>
+      <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3">
+        <Sheet>
+          <SheetTrigger
+            render={<Button variant="ghost" size="icon" className="md:hidden" aria-label="Open menu" />}
+          >
+            <Menu className="size-5" />
+          </SheetTrigger>
+          <SheetContent side="left" className="w-72">
+            <SheetHeader>
+              <SheetTitle>Categories</SheetTitle>
+            </SheetHeader>
+            <ul className="flex flex-col gap-1 px-4">
+              {categories.map((c) => (
+                <li key={c.id}>
+                  <Link
+                    href={`/products?category=${c.slug}`}
+                    className="block rounded-lg px-3 py-2 hover:bg-accent"
+                  >
+                    {c.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </SheetContent>
+        </Sheet>
+        <Logo />
+        <div className="mx-4 hidden max-w-2xl flex-1 md:block">
+          <SearchBar />
+        </div>
+        <div className="ml-auto flex items-center gap-1">
+          <Link
+            href="/login"
+            className="hidden items-center gap-2 rounded-full px-3 py-2 text-sm font-medium hover:bg-accent sm:flex"
+          >
+            <User className="size-4" /> Login
+          </Link>
+          <CartButton />
+        </div>
+      </div>
+      <div className="px-4 pb-3 md:hidden">
+        <SearchBar />
+      </div>
+      <div className="hidden md:block">
+        <CategoryNavigation />
+      </div>
+    </header>
+  );
+}

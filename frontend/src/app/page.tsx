@@ -1,69 +1,84 @@
-import Image from "next/image";
+import Link from "next/link";
+import { ArrowRight, Banknote, Headphones, ShieldCheck, Truck } from "lucide-react";
+import { ProductGrid } from "@/components/product/product-grid";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { categories, products } from "@/lib/mock-data";
 
-export default function Home() {
+const perks = [
+  { icon: Truck, title: "Nationwide delivery", text: "To every district in Bangladesh" },
+  { icon: Banknote, title: "Cash on Delivery", text: "Pay when your order arrives" },
+  { icon: ShieldCheck, title: "Genuine products", text: "Quality you can trust" },
+  { icon: Headphones, title: "Friendly support", text: "We are here to help" },
+];
+
+export default function HomePage() {
+  const deals = products.filter((p) => p.compareAtPrice).slice(0, 8);
+  const popular = [...products].sort((a, b) => b.reviewCount - a.reviewCount).slice(0, 8);
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
+    <div className="mx-auto max-w-7xl space-y-12 px-4 py-6">
+      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary to-orange-400 px-6 py-12 text-primary-foreground sm:px-12 sm:py-16">
+        <div className="relative z-10 max-w-xl space-y-4">
+          <p className="text-sm font-semibold uppercase tracking-widest opacity-90">New season sale</p>
+          <h1 className="text-3xl font-extrabold leading-tight sm:text-5xl">
+            Everything you need, delivered to your door
           </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+          <p className="text-base opacity-90 sm:text-lg">
+            Shop electronics, fashion, home and more. Up to 30% off on selected items.
           </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+          <Link
+            href="/products"
+            className={cn(buttonVariants({ size: "lg" }), "bg-white text-primary hover:bg-white/90")}
           >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+            Shop now <ArrowRight className="size-4" />
+          </Link>
         </div>
-      </main>
+        <div className="absolute -right-16 -top-16 size-72 rounded-full bg-white/10" aria-hidden />
+        <div className="absolute -bottom-24 right-24 size-64 rounded-full bg-white/10" aria-hidden />
+      </section>
+
+      <section aria-label="Why shop with us" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {perks.map(({ icon: Icon, title, text }) => (
+          <div key={title} className="flex items-center gap-3 rounded-2xl border bg-card p-4">
+            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent text-accent-foreground">
+              <Icon className="size-5" />
+            </span>
+            <div>
+              <p className="text-sm font-semibold">{title}</p>
+              <p className="text-xs text-muted-foreground">{text}</p>
+            </div>
+          </div>
+        ))}
+      </section>
+
+      <section aria-labelledby="shop-by-category">
+        <h2 id="shop-by-category" className="mb-4 text-xl font-bold">Shop by category</h2>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
+          {categories.map((c) => (
+            <Link
+              key={c.id}
+              href={`/products?category=${c.slug}`}
+              className="rounded-2xl border bg-card p-4 text-center text-sm font-medium transition-colors hover:border-primary hover:bg-accent hover:text-accent-foreground"
+            >
+              {c.name}
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      <section aria-labelledby="deals">
+        <div className="mb-4 flex items-end justify-between">
+          <h2 id="deals" className="text-xl font-bold">Hot deals</h2>
+          <Link href="/products" className="text-sm font-medium text-primary hover:underline">View all</Link>
+        </div>
+        <ProductGrid products={deals} />
+      </section>
+
+      <section aria-labelledby="popular">
+        <h2 id="popular" className="mb-4 text-xl font-bold">Popular right now</h2>
+        <ProductGrid products={popular} />
+      </section>
     </div>
   );
 }
