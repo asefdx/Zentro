@@ -34,3 +34,17 @@ To be filled after the Phase 12 security review. No claim of complete security i
 
 ## Environment note
 The project lives in E:\ZENTRO with its own Git repository, separate from the user home folder.
+
+## Catalogue endpoints (Phase 5)
+- All `/api/admin/*` catalogue routes use `JwtAuthGuard` + `RolesGuard('ADMIN')` at class level; e2e tests assert 401 for anonymous and 403 for customers on create, list and delete.
+- Query and body DTOs whitelist fields and reject unknown ones (`forbidNonWhitelisted`), so a client cannot set `slug`, `role`-like fields or other internals. Limits: page size max 50, search text max 100 chars, price/stock upper bounds.
+- Search uses Prisma parameterised queries (no string-built SQL); `%`, `_` and `\` in search text are escaped so they match literally. An e2e test sends a SQL-injection-style string and checks it is treated as plain text.
+- Inactive products are invisible to public endpoints (404) but kept in the database; products in past orders are never hard-deleted.
+- Prices are never taken from the client for orders: later phases must read `price` from the database (Phase 7/8).
+
+## Image uploads (Phase 6)
+- Only ADMIN users can upload, reorder or delete images (`JwtAuthGuard` + `RolesGuard`, evaluated before the multipart body is parsed). The bucket has **no** write policies, so the public `anon`/`authenticated` API keys cannot upload or delete; only the backend's service-role key can. That key lives only in `backend/.env` and is never sent to the frontend.
+- Validation on every upload: allowed type (JPEG/PNG/WebP), matching file extension, **real content checked by magic bytes** (a spoofed `Content-Type`, an HTML or SVG file renamed to .png, or `photo.jpg.php` are rejected), size limit 5 MB (enforced by multer while streaming and again in the service), one file per request, max 8 images per product. SVG and GIF are deliberately not allowed (SVG can carry scripts).
+- The storage path is generated server-side from a UUID, so file names and path traversal tricks from the client have no effect. A file is removed again if its database row cannot be saved.
+- The bucket itself also enforces 5 MB and the three MIME types as a second line of defence.
+- Known limits: images are not re-encoded or virus-scanned (magic bytes prove the format starts correctly, not that the whole file is a harmless image); public bucket URLs are guessable only through random UUIDs but are not secret; no per-admin upload rate limit beyond the global 100 requests/minute.
