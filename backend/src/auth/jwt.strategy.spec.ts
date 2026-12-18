@@ -49,6 +49,16 @@ describe('JwtStrategy', () => {
     await expect(strategy.validate({ sub: user.id })).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
+  it.each([undefined, null, 42, '', 'not-a-uuid', "1' OR '1'='1", {}])(
+    'rejects the subject %j without touching the database',
+    async (sub) => {
+      await expect(
+        strategy.validate({ sub, tv: 0 } as unknown as { sub: string; tv: number }),
+      ).rejects.toBeInstanceOf(UnauthorizedException);
+      expect(findForAuth).not.toHaveBeenCalled();
+    },
+  );
+
   it('rejects a deleted user', async () => {
     findForAuth.mockResolvedValue(null);
     await expect(strategy.validate({ sub: user.id, tv: 0 })).rejects.toBeInstanceOf(UnauthorizedException);

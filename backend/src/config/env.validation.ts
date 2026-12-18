@@ -6,6 +6,21 @@ const asString = (value: unknown, fallback: string): string =>
   typeof value === 'string' ? value : fallback;
 
 /**
+ * TRUST_PROXY: how many reverse proxies sit in front of the API ("1" on most hosts).
+ * Unset, "0" or "false" = none (the default, safe for local development).
+ */
+export function parseTrustProxy(value: unknown): number | false {
+  if (value === undefined || value === '' || value === 'false' || value === '0') {
+    return false;
+  }
+  const hops = Number(value);
+  if (!Number.isInteger(hops) || hops < 1 || hops > 5) {
+    throw new Error('TRUST_PROXY must be a whole number from 1 to 5, or unset for no proxy.');
+  }
+  return hops;
+}
+
+/**
  * Validates the environment at startup (used by ConfigModule).
  * The app refuses to start when JWT_SECRET is missing, a placeholder or too
  * short, so tokens can never be signed with a guessable key.
@@ -37,6 +52,8 @@ export function validateEnv(
   if (!SAME_SITE_VALUES.includes(sameSite)) {
     throw new Error('COOKIE_SAME_SITE must be one of: lax, strict, none.');
   }
+
+  parseTrustProxy(config.TRUST_PROXY);
 
   return config;
 }

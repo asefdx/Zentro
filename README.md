@@ -16,7 +16,7 @@ cd frontend && cp .env.example .env.local && npm install && npm run dev
 Health check: http://localhost:4000/api/health
 
 ## Checks
-Backend: `npm run build`, `npm run lint`, `npm test`, `npm run test:e2e`
-Frontend: `npx tsc --noEmit`, `npm run lint`, `npm run build`
+Backend: `npm run build`, `npm run lint`, `npm test`, `npm run test:e2e`  
+Frontend: `npx tsc --noEmit`, `npm run lint`, `npm test` (Node's built-in test runner, no extra dependency), `npm run build`
 
 Database, auth, Supabase and deployment instructions are added in later phases.

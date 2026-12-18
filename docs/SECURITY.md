@@ -30,7 +30,15 @@
 - The unit/e2e tests use their own throw-away JWT secret and delete the users they create (`e2e-*@zentro-test.example`).
 
 ## Known limitations
-To be filled after the Phase 12 security review. No claim of complete security is made.
+No claim of complete security is made. Open items after the Phase 12 review (details in the Phase 12 section):
+- **Supabase Data API lock-down applied to the dev project on 2026-12-18** (`backend/supabase/data-api-lockdown.sql`). **Any new Supabase project (staging, production) needs the same script run once.**
+- No audit log of admin actions, no 2FA, no password reset or email verification.
+- Login is limited per IP (10/min), not per account: there is no account lockout. The limiter is in memory (one instance) and needs `TRUST_PROXY` behind a proxy.
+- Passwords are checked for length only (8 to 72). bcrypt reads only the first 72 **bytes**, so for non-ASCII passwords (e.g. Bangla, 3 bytes per character) only the first 24 characters count. No common-password list.
+- Tokens last `JWT_EXPIRES_IN` (default 7d). They can be ended early only by changing the password.
+- The frontend CSP has no `script-src` (needs per-request nonces); image uploads are not re-encoded or virus-scanned.
+- Register tells a visitor that an email already exists (409).
+- Dev-only `npm audit` findings remain (see Phase 12).
 
 ## Environment note
 The project lives in E:\ZENTRO with its own Git repository, separate from the user home folder.
@@ -81,3 +89,26 @@ The project lives in E:\ZENTRO with its own Git repository, separate from the us
 - **No customer delete/edit endpoint** by design (order history must stay; `Order.userId` is Restrict).
 - **Search is literal:** `%`, `_`, `\` in order/customer search are escaped (e2e: `%`, `_` match nothing). Page size is capped at 50, search text at 100 characters.
 - **Not changed / still open:** admin actions are not written to an audit log (who cancelled which order); the global rate limit (100/min) is the only brake on admin routes; if an admin account is stolen the attacker can cancel orders and edit prices, so use a strong password (no 2FA yet). Because `tokenVersion` is now in place, an admin who suspects a stolen session can change the password to end every other session. Image upload through the admin UI could not be exercised against real Storage (service-role key not set).
+
+## Phase 12 — security review and hardening
+**Method:** read every controller and guard; scripted route inventory; attacked the running API and the production build; checked dependencies and the Supabase project advisor. Findings, in order of importance:
+
+| # | Finding | Severity | Status |
+|---|---------|----------|--------|
+| 1 | `public._prisma_migrations` has row level security OFF, so the public anon key can read/write it through Supabase's Data API (Supabase advisor: ERROR). The 8 shop tables are fine: RLS on, no policies = denied. | Medium | **Fixed 2026-12-18 on the dev project** with the owner's approval (`backend/supabase/data-api-lockdown.sql`); must be run again on production |
+| 2 | Post-login redirect `?next=` accepted `/<TAB>/evil.example`. Browsers delete the tab, so it becomes `//evil.example` (checked: the URL parser returns `http://evil.example/`). | Medium (open redirect) | Fixed: control characters, spaces and backslashes are refused (`safe-redirect.ts`, 4 tests) |
+| 3 | A correctly signed token with a missing or non-UUID `sub` caused a 500 (database error) instead of 401. Needs the JWT secret to forge, so low risk, but it is an unhandled path. | Low | Fixed in `JwtStrategy` (+ unit and e2e tests) |
+| 4 | No CSRF defence beyond `SameSite=Lax`. If production must use `COOKIE_SAME_SITE=none`, a cross-site form POST would carry the cookie. | Medium for that deployment | Fixed: browser requests that change data must come from `FRONTEND_URL` (`originCheck`, 403 otherwise; no `Origin` header = not a browser cross-site request = allowed) |
+| 5 | Swagger UI (`/api/docs`) listed every route, admin included, in production. | Low | Fixed: off when `NODE_ENV=production` unless `SWAGGER_ENABLED=true` |
+| 6 | Behind a proxy the rate limiter would count all visitors as one IP. | Low (availability) | Fixed: `TRUST_PROXY=<hops>` (validated at startup) |
+| 7 | Next.js image optimizer accepted any `*.supabase.co` path and Pexels (no longer used): usable as an image proxy. | Low | Fixed: only `/storage/v1/object/public/product-images/**` |
+| 8 | Frontend sent no security headers; `X-Powered-By: Next.js`. | Low | Fixed: nosniff, `X-Frame-Options: DENY`, Referrer-Policy, Permissions-Policy, HSTS, CSP `frame-ancestors/base-uri/form-action/object-src`; header removed |
+| 9 | `npm audit`: backend 3 high (`effect` ReDoS, pulled in by the Prisma CLI config loader, not by request handling). | Low in practice | Fixed with an npm `overrides` entry (`effect` 3.22.6; Prisma pins 3.20.0). `prisma migrate status`, `generate`, build and tests re-run fine. Frontend: 0. |
+| 10 | Remaining `npm audit` items are dev tools only (`@nestjs/cli` -> minimatch, `@nestjs/mau` -> tmp/undici/inquirer). Not installed in production. | Low | Accepted, no safe fix without upgrading those tools |
+| 11 | A hung database connection (pooler closed it) could block a request for minutes. | Reliability | Mitigated: pool and query timeouts (10 s connect, 25 s query, 10 s idle, keep-alive). Cause not proven, see PROGRESS.md. |
+
+**Checked and found fine** (all by test or by running it): every route is protected unless it is on a fixed public list (adding a public route fails a test); every `/admin` route has `JwtAuthGuard` + `RolesGuard` + `@Roles('ADMIN')`; forged tokens (wrong secret, tampered payload, `alg: none`, wrong algorithm, expired, no subject, unknown user, `role: ADMIN` claim) never work; token only from the cookie (not header or URL); cookie `HttpOnly`, `SameSite=Lax`, `Secure` in production (unit-tested); helmet headers, no `X-Powered-By`; CORS only for the frontend origin with credentials; malformed JSON gives 400 with no stack, 2 MB body gives 413, unknown paths 404, bad ids 400 (no database text); SQL-looking input stays plain text and tables survive; no password hash or `tokenVersion` in any response; no raw SQL except `SELECT 1`; no `dangerouslySetInnerHTML`, `eval`, localStorage or `document.cookie` in the frontend; secrets: only `*.env.example` files are tracked, no key in `NEXT_PUBLIC_*`.
+
+**Tests added:** `test/security.e2e-spec.ts` (25), `origin-check.spec.ts`, `auth-cookie.spec.ts`, TRUST_PROXY and token-subject unit tests, and the first frontend tests (`frontend/tests`, `npm test`: redirect safety, money formatting, address rules).
+
+**Needs the owner:** (a) run `backend/supabase/data-api-lockdown.sql` on the production Supabase project too; (b) for production set `NODE_ENV=production`, a strong `JWT_SECRET`, `FRONTEND_URL` (exact origin), `TRUST_PROXY`, and `COOKIE_SAME_SITE=none` only if frontend and API are on different sites; (c) decide about an admin audit log (needs a new table) and about a shorter `JWT_EXPIRES_IN` for admins.

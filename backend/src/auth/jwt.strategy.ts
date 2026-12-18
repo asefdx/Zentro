@@ -13,6 +13,9 @@ export interface JwtPayload {
   tv?: number;
 }
 
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const cookieExtractor = (req: Request): string | null =>
   (req?.cookies as Record<string, string> | undefined)?.[AUTH_COOKIE_NAME] ??
   null;
@@ -37,6 +40,11 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   async validate(payload: JwtPayload): Promise<SafeUser> {
+    // A token we signed always has a UUID subject. Anything else is rejected here, before it can
+    // reach the database (where a malformed id would be a server error instead of a plain 401).
+    if (typeof payload.sub !== 'string' || !UUID_PATTERN.test(payload.sub)) {
+      throw new UnauthorizedException();
+    }
     const found = await this.users.findForAuth(payload.sub);
     // A changed password raised the version: older tokens (other devices) are no longer valid.
     if (!found || (payload.tv ?? 0) !== found.tokenVersion) {
