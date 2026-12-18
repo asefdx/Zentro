@@ -47,7 +47,6 @@ Never commit real values. Only `*.env.example` files are in git. Set them in the
 | Variable | Value | Notes |
 |----------|-------|-------|
 | `NEXT_PUBLIC_API_URL` | e.g. `https://api.example.com/api` (with `/api`) | **baked in at build time**: change it, then rebuild |
-| `PEXELS_API_KEY` | not needed | only for the old, unused `images:fetch` script |
 
 Public variables (`NEXT_PUBLIC_*`) are visible to every visitor. Put no secrets there.
 
