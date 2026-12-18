@@ -4,6 +4,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
+import { AdminModule } from './admin/admin.module.js';
 import { AddressesModule } from './addresses/addresses.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { CartModule } from './cart/cart.module.js';
@@ -29,6 +30,7 @@ import { UsersModule } from './users/users.module.js';
     CartModule,
     OrdersModule,
     AddressesModule,
+    AdminModule,
   ],
   controllers: [AppController],
   providers: [

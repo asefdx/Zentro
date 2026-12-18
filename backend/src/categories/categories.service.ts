@@ -24,6 +24,14 @@ export class CategoriesService {
     });
   }
 
+  /** Admin list: the count includes inactive products, because those also block deleting a category. */
+  findAllAdmin() {
+    return this.prisma.category.findMany({
+      orderBy: { name: 'asc' },
+      include: { _count: { select: { products: true } } },
+    });
+  }
+
   async findOne(id: string) {
     const category = await this.prisma.category.findUnique({
       where: { id },

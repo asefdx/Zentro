@@ -63,7 +63,7 @@ The project lives in E:\ZENTRO with its own Git repository, separate from the us
 - **Privacy:** orders are always filtered by the JWT user id; another customer's order is 404, so ids cannot be probed. Order numbers use random characters (not a counter), so they cannot be guessed or used to estimate sales.
 - **History is preserved:** order items snapshot name and price; `Order.userId` is `Restrict`, so customers with orders cannot be deleted. The shipping address is stored as a snapshot on the order.
 - Rate limit: 10 checkouts per minute per client. Payment: Cash on Delivery only; no card data is ever handled.
-- **Still open:** cancelling and status changes have no HTTP endpoint yet (Phase 10 adds them behind JwtAuthGuard + RolesGuard(ADMIN)).
+- Cancelling and status changes for admins are in the Phase 10 section.
 
 ## Customer account (Phase 9)
 - **No privilege escalation through the profile:** `UpdateProfileDto` accepts only `name` and `phone`; the global whitelist rejects `role`, `email`, `password` and `id` with 400 (tested, and the DB row is checked afterwards).
@@ -72,3 +72,12 @@ The project lives in E:\ZENTRO with its own Git repository, separate from the us
 - **Ownership:** addresses and orders are always filtered by the JWT user id; address update/delete use `updateMany/deleteMany` with `userId` in the filter, so even a race cannot touch another user's row. Foreign ids are 404.
 - **Cancel is atomic:** a customer can cancel only `PENDING` orders; the status change is a conditional update, so a customer cancel racing with the shop confirming the order has exactly one winner (tested 3 rounds) and the stock always matches.
 - Frontend: the checkout "saved address" picker only fills the form; the server still validates everything again and prices the order itself.
+
+## Admin back office (Phase 10)
+- **Every admin route is guarded** by `JwtAuthGuard` + `RolesGuard` with `@Roles('ADMIN')` at class level (orders, customers, stats and the Phase 5-6 catalogue/image routes). The role comes from the database on every request. `test/admin.e2e-spec.ts` loops over a list of **all 18 admin routes** and asserts 401 for anonymous and 403 for a CUSTOMER on each; a further test reads the routes registered in Express and fails if an `/api/admin` route is missing from that list, so a new unguarded admin route cannot slip in unnoticed.
+- **The frontend gate is only a courtesy.** `/admin` shows a sign-in prompt or a "no access" message from `GET /api/auth/me` and does not even send admin requests unless the user is an ADMIN. Hiding the link in the navbar is not security; the backend is.
+- **Status changes keep the old guarantees:** one place (`OrdersService.changeStatus`) holds the state machine, the conditional update (two admins at once: one wins, the other gets 400/409), single stock return on cancel and COD-paid-on-delivery. The body accepts only `status` (extra fields such as `paymentStatus` or `total` → 400). Tested over HTTP including a 3-round race with the stock checked afterwards.
+- **No password leaks:** customer queries use an explicit `select` without `password`; e2e tests scan the JSON of the customer list and detail for `password` and bcrypt hashes. The customers endpoint returns CUSTOMER accounts only; admin accounts are 404 there.
+- **No customer delete/edit endpoint** by design (order history must stay; `Order.userId` is Restrict).
+- **Search is literal:** `%`, `_`, `\` in order/customer search are escaped (e2e: `%`, `_` match nothing). Page size is capped at 50, search text at 100 characters.
+- **Not changed / still open:** admin actions are not written to an audit log (who cancelled which order); the global rate limit (100/min) is the only brake on admin routes; if an admin account is stolen the attacker can cancel orders and edit prices, so use a strong password (no 2FA yet). The stateless-JWT limitation (a password change does not end other sessions; see Phase 9) matters more for admins: **recommended: add `User.tokenVersion` (schema change, needs the owner's approval).** Image upload through the admin UI could not be exercised against real Storage (service-role key not set).

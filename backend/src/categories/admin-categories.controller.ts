@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Delete,
+  Get,
   HttpCode,
   HttpStatus,
   Param,
@@ -35,6 +36,15 @@ import { UpdateCategoryDto } from './dto/update-category.dto.js';
 @Controller('admin/categories')
 export class AdminCategoriesController {
   constructor(private readonly categories: CategoriesService) {}
+
+  @Get()
+  @ApiOperation({
+    summary: 'List all categories',
+    description: '`_count.products` counts ALL products of the category, active and inactive.',
+  })
+  async findAll() {
+    return { data: await this.categories.findAllAdmin() };
+  }
 
   @Post()
   @ApiOperation({ summary: 'Create a category (slug is generated from the name)' })

@@ -16,7 +16,8 @@ const ORDER_INCLUDE = {
   items: { orderBy: { productName: 'asc' } },
 } satisfies Prisma.OrderInclude;
 
-type OrderRow = Prisma.OrderGetPayload<{ include: typeof ORDER_INCLUDE }>;
+export type OrderRow = Prisma.OrderGetPayload<{ include: typeof ORDER_INCLUDE }>;
+export { ORDER_INCLUDE };
 
 export interface OrderView {
   id: string;
@@ -294,28 +295,33 @@ export class OrdersService {
   }
 
   private toView(order: OrderRow): OrderView {
-    return {
-      id: order.id,
-      orderNumber: order.orderNumber,
-      orderStatus: order.orderStatus,
-      paymentMethod: order.paymentMethod,
-      paymentStatus: order.paymentStatus,
-      subtotal: order.subtotal.toFixed(2),
-      shippingFee: order.shippingFee.toFixed(2),
-      total: order.total.toFixed(2),
-      shippingAddress: order.shippingAddressSnapshot,
-      createdAt: order.createdAt,
-      updatedAt: order.updatedAt,
-      items: order.items.map((i) => ({
-        id: i.id,
-        productId: i.productId,
-        productName: i.productName,
-        productPrice: i.productPrice.toFixed(2),
-        quantity: i.quantity,
-        subtotal: i.subtotal.toFixed(2),
-      })),
-    };
+    return toOrderView(order);
   }
+}
+
+/** Maps a database order (with items) to the JSON shape the API returns. Money becomes 2-decimal strings. */
+export function toOrderView(order: OrderRow): OrderView {
+  return {
+    id: order.id,
+    orderNumber: order.orderNumber,
+    orderStatus: order.orderStatus,
+    paymentMethod: order.paymentMethod,
+    paymentStatus: order.paymentStatus,
+    subtotal: order.subtotal.toFixed(2),
+    shippingFee: order.shippingFee.toFixed(2),
+    total: order.total.toFixed(2),
+    shippingAddress: order.shippingAddressSnapshot,
+    createdAt: order.createdAt,
+    updatedAt: order.updatedAt,
+    items: order.items.map((i) => ({
+      id: i.id,
+      productId: i.productId,
+      productName: i.productName,
+      productPrice: i.productPrice.toFixed(2),
+      quantity: i.quantity,
+      subtotal: i.subtotal.toFixed(2),
+    })),
+  };
 }
 
 /** e.g. ZEN-20261217-7K3M9Q — date plus 6 random characters (no look-alike letters or digits). */

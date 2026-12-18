@@ -4,7 +4,7 @@ import { Logo } from "./logo";
 import { SearchBar } from "./search-bar";
 import { CategoryNavigation } from "./category-navigation";
 import { CartButton } from "@/components/product/cart-button";
-import { UserMenu } from "./user-menu";
+import { AdminMobileLink, UserMenu } from "./user-menu";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -51,6 +51,7 @@ export function Navbar() {
               <Link href="/account" className="rounded-lg px-3 py-2 hover:bg-accent">My account</Link>
               <Link href="/account/orders" className="rounded-lg px-3 py-2 hover:bg-accent">My orders</Link>
               <Link href="/cart" className="rounded-lg px-3 py-2 hover:bg-accent">My cart</Link>
+              <AdminMobileLink />
             </div>
           </SheetContent>
         </Sheet>

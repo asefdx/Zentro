@@ -118,11 +118,33 @@ Item name/price are **snapshots**: later renames or price changes never alter a 
 - Shipping: ৳60 when `district` is Dhaka (case-insensitive), ৳120 elsewhere (`src/orders/shipping.ts`). Total = subtotal + shipping.
 - Checkout runs in **one Prisma transaction**: re-reads the cart, re-checks stock/active/price, reduces stock with a conditional `UPDATE … WHERE stock >= qty`, creates the order and items, clears the cart. Any failure rolls everything back.
 - COD orders start `PENDING` / `UNPAID`; they become `PAID` only when moved to `DELIVERED`.
-- Status flow: `PENDING → CONFIRMED → PROCESSING → SHIPPED → DELIVERED`; `CANCELLED` is allowed from PENDING, CONFIRMED and PROCESSING (stock is returned). `DELIVERED`/`CANCELLED` are final. The transition logic is implemented and tested (`OrdersService.changeStatus`); the admin HTTP endpoints arrive in Phase 10.
+- Status flow: `PENDING → CONFIRMED → PROCESSING → SHIPPED → DELIVERED`; `CANCELLED` is allowed from PENDING, CONFIRMED and PROCESSING (stock is returned). `DELIVERED`/`CANCELLED` are final. The transition logic lives in `OrdersService.changeStatus`; the admin HTTP endpoints are in the Phase 10 section below.
+
+### Admin back office (Phase 10)
+Every route below needs a signed-in **ADMIN** (`JwtAuthGuard` + `RolesGuard`): anonymous → 401, a customer → 403. The catalogue admin routes of Phases 5-6 (`/api/admin/products...`, `/api/admin/categories...`, `/api/admin/products/:id/images...`) are listed above and are used as they are by the admin screens. Money is a string with 2 decimals; lists return `{ data, meta: { page, limit, total, totalPages } }`.
+
+| Method & path | Notes |
+|---|---|
+| `GET /api/admin/stats` | Dashboard numbers (below). |
+| `GET /api/admin/orders?page&limit&status&q` | All orders, newest first. `limit` ≤ 50 (default 20). `status` = one of the 6 statuses. `q` (≤ 100 chars) searches order number, account name/email/phone and delivery name/phone; `%` and `_` are plain text. Row: `{ id, orderNumber, orderStatus, paymentStatus, total, itemCount, createdAt, recipientName, customer: { id, name, email, phone } }`. |
+| `GET /api/admin/orders/:id` | The customer order shape (`items`, `shippingAddress` snapshot, totals) plus `customer` and `nextStatuses` (the statuses this order may move to now). 404 unknown id. |
+| `PATCH /api/admin/orders/:id/status` | Body `{ "status": "CONFIRMED" }` and nothing else (extra fields → 400). Returns the updated order detail. Allowed: PENDING→CONFIRMED→PROCESSING→SHIPPED→DELIVERED, and CANCELLED from PENDING / CONFIRMED / PROCESSING. **400** for any other transition (including the same status again), **409** if another change won the race, 404 unknown id. Cancelling puts the stock back exactly once; DELIVERED marks a COD order PAID. |
+| `GET /api/admin/customers?page&limit&q` | CUSTOMER accounts only (never admins), newest first. `q` searches name, email, phone. Row: `{ id, name, email, phone, createdAt, orderCount, totalSpent }`. `orderCount` counts all orders, `totalSpent` sums the totals of **non-cancelled** orders. No password hash is ever selected. |
+| `GET /api/admin/customers/:id` | Same fields plus `recentOrders` (last 10: `id, orderNumber, orderStatus, total, itemCount, createdAt`). 404 for an unknown id or an admin account. There is no customer edit/delete endpoint (customers with orders must stay, `Order.userId` is Restrict). |
+| `GET /api/admin/categories` | All categories; `_count.products` counts **all** products (active and inactive), because both block a delete. |
+
+`GET /api/admin/stats` returns:
+```
+{ orders: { total, byStatus: { PENDING, CONFIRMED, PROCESSING, SHIPPED, DELIVERED, CANCELLED } },
+  customers, products: { active, inactive },
+  revenue: { total, today, last7Days, last30Days },
+  lowStockThreshold: 5, lowStock: [{ id, name, slug, stock }]  // active products with stock <= 5, lowest first, max 10
+  recentOrders: [{ id, orderNumber, orderStatus, total, createdAt, customerName }] // latest 5 }
+```
+`revenue` = sum of `Order.total` over orders that are **not cancelled** (an unpaid COD order counts as a sale in progress). Windows are calendar days in Dhaka time (UTC+6): today, today + the 6 days before, today + the 29 days before. Everything is computed with SQL COUNT / SUM / GROUP BY.
+
+Small change to an older endpoint: `PATCH /api/admin/products/:id` accepts `compareAtPrice: null` to remove the struck-through price (before, a price above the old compareAtPrice could not be saved while clearing it).
 
 Only implemented endpoints are listed here.
 
-## Planned (see master prompt §17)
-Admin: dashboard, orders, order status (uses `OrdersService.changeStatus`), customers.
-
-Response format (planned): success `{ data, meta? }`; error `{ statusCode, message, error }`.
+Response format: success `{ data, meta? }`; error `{ statusCode, message, error }`.

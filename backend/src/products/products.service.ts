@@ -102,9 +102,12 @@ export class ProductsService {
     const existing = await this.findByIdAdmin(id);
     // Validate the final combination, not just the fields that were sent.
     const price = dto.price ?? Number(existing.price);
-    const compareAtPrice =
-      dto.compareAtPrice ??
-      (existing.compareAtPrice === null ? undefined : Number(existing.compareAtPrice));
+    // `compareAtPrice: null` removes the old (struck-through) price: then there is nothing to compare.
+    const clearsCompare = (dto.compareAtPrice as number | null | undefined) === null;
+    const compareAtPrice = clearsCompare
+      ? undefined
+      : (dto.compareAtPrice ??
+        (existing.compareAtPrice === null ? undefined : Number(existing.compareAtPrice)));
     this.assertComparePrice(price, compareAtPrice);
     if (dto.categoryId) await this.assertCategoryExists(dto.categoryId);
 
