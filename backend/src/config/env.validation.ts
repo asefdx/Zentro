@@ -55,5 +55,26 @@ export function validateEnv(
 
   parseTrustProxy(config.TRUST_PROXY);
 
+  // In production a forgotten variable would otherwise only show up later as 500 errors or as
+  // browser CORS failures, so fail at startup with a message that names the variable.
+  if (asString(config.NODE_ENV, '') === 'production') {
+    if (asString(config.DATABASE_URL, '').trim() === '') {
+      throw new Error('DATABASE_URL is required when NODE_ENV=production (the pooled Supabase connection string).');
+    }
+    const frontendUrl = asString(config.FRONTEND_URL, '').trim();
+    try {
+      const { protocol, hostname } = new URL(frontendUrl);
+      // http is allowed only for a production build tried out on your own computer.
+      const local = hostname === 'localhost' || hostname === '127.0.0.1';
+      if (protocol !== 'https:' && !(protocol === 'http:' && local)) {
+        throw new Error('not https');
+      }
+    } catch {
+      throw new Error(
+        'FRONTEND_URL is required when NODE_ENV=production and must be the exact https:// origin of the website (for example https://shop.example.com; http://localhost is allowed for a local test).',
+      );
+    }
+  }
+
   return config;
 }

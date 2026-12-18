@@ -16,4 +16,4 @@
 
 ## Production plan
 - Real product images are uploaded by admins to the Supabase Storage bucket `product-images` through backend endpoints (Phase 6) and stored in `ProductImage.url`.
-- `next.config.ts` already allows `images.pexels.com` and `*.supabase.co/storage/v1/object/public/**` for `next/image`.
+- `next.config.ts` allows `next/image` to load only `https://*.supabase.co/storage/v1/object/public/product-images/**` (the Pexels host was removed in Phase 12). If you use a custom storage domain, add it there.

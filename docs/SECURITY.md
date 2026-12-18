@@ -16,7 +16,7 @@
 - **Role is always read from the database** on every request (JwtStrategy reloads the user), never from the token. A deleted user or a role change takes effect immediately.
 - **Startup check:** the app refuses to start when `JWT_SECRET` is missing, a placeholder (`change-me`) or shorter than 32 characters, or when `JWT_EXPIRES_IN` / `COOKIE_SAME_SITE` are malformed.
 - **Login errors are generic:** unknown email and wrong password give the same 401 message, and an unknown email is still compared against a dummy bcrypt hash so response time does not reveal which emails exist.
-- **No privilege escalation:** registration accepts only `name, email, password, phone` (global `forbidNonWhitelisted` → `role` in the body is a 400) and always creates a `CUSTOMER`. There is no public admin registration; the dev admin comes from `npm run db:seed`.
+- **No privilege escalation:** registration accepts only `name, email, password, phone` (global `forbidNonWhitelisted` → `role` in the body is a 400) and always creates a `CUSTOMER`. There is no public admin registration; the dev admin comes from `npm run db:seed` and production admins from `npm run admin:create` (run by the owner on their own computer; takes email and password from environment variables, needs 12+ characters, never prints the password, refuses to change the password of an existing account; unit-tested and tried against the dev database).
 - **Guards:** `JwtAuthGuard` (401) + `RolesGuard` with `@Roles()` (403). `RolesGuard` fails closed (no user → 403).
 - **Rate limiting:** `@nestjs/throttler` globally (100/min/IP); register 5/min, login 10/min.
 - **Email handling:** emails are trimmed and lower-cased; the DB unique index plus a `P2002` catch makes simultaneous duplicate sign-ups return 409.
@@ -112,3 +112,9 @@ The project lives in E:\ZENTRO with its own Git repository, separate from the us
 **Tests added:** `test/security.e2e-spec.ts` (25), `origin-check.spec.ts`, `auth-cookie.spec.ts`, TRUST_PROXY and token-subject unit tests, and the first frontend tests (`frontend/tests`, `npm test`: redirect safety, money formatting, address rules).
 
 **Needs the owner:** (a) run `backend/supabase/data-api-lockdown.sql` on the production Supabase project too; (b) for production set `NODE_ENV=production`, a strong `JWT_SECRET`, `FRONTEND_URL` (exact origin), `TRUST_PROXY`, and `COOKIE_SAME_SITE=none` only if frontend and API are on different sites; (c) decide about an admin audit log (needs a new table) and about a shorter `JWT_EXPIRES_IN` for admins.
+
+## Phase 13 — deploy preparation
+- **Startup checks in production:** with `NODE_ENV=production` the API refuses to start without `DATABASE_URL`, and without `FRONTEND_URL` as an `https://` origin (`http://localhost` is accepted only for trying a production build on your own computer). Before, a forgotten value showed up later as 500 errors or browser CORS failures. Unit-tested.
+- **Fresh install no longer needs database settings:** `npm ci` runs `prisma generate`, which failed on a clean machine without `DIRECT_URL`. Found by installing a clean copy of the repository; fixed in `prisma.config.ts`.
+- **Cross-site cookies:** see `docs/DEPLOYMENT.md` section 2. Frontend and API on one domain is the safe setup; on different sites Safari may refuse the login cookie (not tested on real hosts).
+- **Not done:** no terms, privacy, return-policy or contact page exists on the website; an e2e run must never point at the production database.

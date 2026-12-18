@@ -1,6 +1,8 @@
 # ZENTRO — API Documentation
 
-Base URL: `http://localhost:4000/api`. Swagger UI: `/api/docs` (added in Phase 1/4).
+Base URL: `http://localhost:4000/api` locally (in production: your API origin + `/api`). Swagger UI: `/api/docs` — **off when `NODE_ENV=production`** unless `SWAGGER_ENABLED=true`.
+
+**Cross-site requests.** A POST/PUT/PATCH/DELETE that carries an `Origin` header other than the configured `FRONTEND_URL` is rejected with `403 { statusCode: 403, error: "Forbidden", message: "Cross-site request blocked" }` before it reaches any route. Requests without an `Origin` header (curl, server-to-server) and all GET requests are not affected.
 
 ## Implemented
 - `GET /api/health` — returns `{ status: "ok", service: "zentro-backend" }`
@@ -18,7 +20,7 @@ The JWT lives in an **httpOnly cookie** named `zentro_token` (set by the backend
 
 - `user` = `{ id, name, email, phone, role, createdAt }`. The password hash is never returned.
 - Validation: `name` 2–100 chars; `email` valid (stored lower-case); `password` 8–72 chars; `phone` optional Bangladeshi mobile (`01XXXXXXXXX`, optional `+88`).
-- Role is always `CUSTOMER` on registration. Admin accounts exist only via the dev seed.
+- Role is always `CUSTOMER` on registration. Admin accounts are never created through the API: use the dev seed locally or `npm run admin:create` (see `docs/DEPLOYMENT.md`).
 - Rate limits (per IP): register 5/min, login 10/min, everything else 100/min. Exceeded → `429`.
 - Protecting a future route: `@UseGuards(JwtAuthGuard, RolesGuard)` + `@Roles('ADMIN')` → no/invalid cookie `401`, wrong role `403`.
 - Swagger documents these under the **Auth** tag with cookie auth (`/api/docs`).

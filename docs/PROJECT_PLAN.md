@@ -12,8 +12,8 @@ E:\ZENTRO\ (project root)
   CLAUDE.md  README.md
 ```
 
-## Token strategy (proposal — needs approval in Phase 4)
-Backend issues a JWT and sets it as an **httpOnly, Secure, SameSite cookie**; frontend never reads the token with JavaScript (protects against XSS theft). CORS allows only the frontend origin with credentials. Logout clears the cookie. Because frontend (Vercel) and backend (Render) are on different domains in production, SameSite=None+Secure and CSRF consideration are documented in SECURITY.md.
+## Token strategy (implemented in Phase 4, hardened in Phase 12)
+Backend issues a JWT and sets it as an **httpOnly, Secure, SameSite cookie**; frontend never reads the token with JavaScript (protects against XSS theft). CORS allows only the frontend origin with credentials. Logout clears the cookie. Because frontend (Vercel) and backend (Render) are on different domains in production, SameSite=None+Secure is needed (browser support is weaker, see `docs/DEPLOYMENT.md` section 2); a browser-origin check on data-changing requests is the CSRF defence (see `docs/SECURITY.md`).
 
 ## Phases
 | # | Phase | Effort |
@@ -34,6 +34,8 @@ Backend issues a JWT and sets it as an **httpOnly, Secure, SameSite cookie**; fr
 | 13 | Final docs & deploy prep | 1 day |
 
 Total ≈ 23–27 working days of focused work (much less wall-clock time with Claude Code doing most coding).
+
+**Status:** phases 0-13 are done (see `docs/PROGRESS.md`). Nothing is deployed yet.
 
 ## Technical challenges
 - Cross-domain cookie auth (Vercel ↔ Render).

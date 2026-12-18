@@ -56,3 +56,33 @@ describe('TRUST_PROXY', () => {
     expect(() => validateEnv({ JWT_SECRET: GOOD_SECRET, TRUST_PROXY: '1' })).not.toThrow();
   });
 });
+
+describe('validateEnv in production', () => {
+  const PROD = {
+    JWT_SECRET: GOOD_SECRET,
+    NODE_ENV: 'production',
+    DATABASE_URL: 'postgresql://user:pw@host:6543/postgres',
+    FRONTEND_URL: 'https://shop.example.com',
+  };
+
+  it('accepts a complete production environment', () => {
+    expect(() => validateEnv(PROD)).not.toThrow();
+  });
+
+  it('requires DATABASE_URL', () => {
+    expect(() => validateEnv({ ...PROD, DATABASE_URL: '' })).toThrow(/DATABASE_URL/);
+    expect(() => validateEnv({ ...PROD, DATABASE_URL: undefined })).toThrow(/DATABASE_URL/);
+  });
+
+  it('requires FRONTEND_URL to be an https origin', () => {
+    expect(() => validateEnv({ ...PROD, FRONTEND_URL: undefined })).toThrow(/FRONTEND_URL/);
+    expect(() => validateEnv({ ...PROD, FRONTEND_URL: 'not a url' })).toThrow(/FRONTEND_URL/);
+    expect(() => validateEnv({ ...PROD, FRONTEND_URL: 'http://shop.example.com' })).toThrow(/https/);
+    expect(() => validateEnv({ ...PROD, FRONTEND_URL: 'http://localhost:3000' })).not.toThrow();
+  });
+
+  it('does not apply these rules in development or test', () => {
+    expect(() => validateEnv({ JWT_SECRET: GOOD_SECRET, NODE_ENV: 'development' })).not.toThrow();
+    expect(() => validateEnv({ JWT_SECRET: GOOD_SECRET })).not.toThrow();
+  });
+});
