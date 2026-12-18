@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useAddToCart, useMe } from "@/lib/api/hooks";
 
-export function AddToCart({ slug, stock }: { slug: string; stock: number }) {
+export function AddToCart({ productId, slug, stock }: { productId: string; slug: string; stock: number }) {
   const router = useRouter();
   const me = useMe();
   const add = useAddToCart();
@@ -29,7 +29,7 @@ export function AddToCart({ slug, stock }: { slug: string; stock: number }) {
       return;
     }
     add.mutate(
-      { slug, quantity },
+      { productId, quantity },
       {
         onSuccess: () => toast.success("Added to cart", { action: { label: "View cart", onClick: () => router.push("/cart") } }),
         onError: (e) => toast.error(e.message),

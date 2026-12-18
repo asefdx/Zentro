@@ -1,9 +1,11 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { SlidersHorizontal } from "lucide-react";
 import { EmptyState } from "@/components/common/empty-state";
+import { ErrorState } from "@/components/common/error-state";
+import { ProductGridSkeleton } from "@/components/common/loading-skeleton";
 import { Pagination } from "@/components/common/pagination";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,20 +15,13 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import { getCategoryBySlug, products } from "@/lib/mock-data";
+import { PRODUCT_SORTS, useCategories, useProducts } from "@/lib/api/catalog";
 import { ProductFilters, type FilterValues } from "./product-filters";
 import { ProductGrid } from "./product-grid";
 
 const PAGE_SIZE = 12;
 
-const SORTS = [
-  { value: "newest", label: "Newest" },
-  { value: "price-asc", label: "Price: low to high" },
-  { value: "price-desc", label: "Price: high to low" },
-  { value: "rating", label: "Top rated" },
-] as const;
-
-/** Phase 2: filters mock data in the browser. Phase 11 replaces this with API calls. */
+/** Reads the filters from the URL and shows the matching page of products from the API. */
 export function ProductListing() {
   const router = useRouter();
   const pathname = usePathname();
@@ -36,8 +31,10 @@ export function ProductListing() {
   const category = params.get("category") ?? "";
   const minPrice = params.get("minPrice") ?? "";
   const maxPrice = params.get("maxPrice") ?? "";
-  const sort = params.get("sort") ?? "newest";
-  const page = Math.max(1, Number(params.get("page")) || 1);
+  const onSale = params.get("onSale") === "true";
+  const sortParam = params.get("sort") ?? "newest";
+  const sort = PRODUCT_SORTS.some((s) => s.value === sortParam) ? sortParam : "newest";
+  const page = Math.max(1, Math.floor(Number(params.get("page"))) || 1);
 
   function update(changes: Record<string, string>) {
     const next = new URLSearchParams(params.toString());
@@ -50,33 +47,30 @@ export function ProductListing() {
     router.push(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   }
 
-  const filtered = useMemo(() => {
-    const min = minPrice ? Number(minPrice) : 0;
-    const max = maxPrice ? Number(maxPrice) : Infinity;
-    const list = products.filter(
-      (p) =>
-        (!q || p.name.toLowerCase().includes(q.toLowerCase())) &&
-        (!category || p.categorySlug === category) &&
-        p.price >= min &&
-        p.price <= max,
-    );
-    switch (sort) {
-      case "price-asc":
-        return list.sort((a, b) => a.price - b.price);
-      case "price-desc":
-        return list.sort((a, b) => b.price - a.price);
-      case "rating":
-        return list.sort((a, b) => b.rating - a.rating);
-      default:
-        return list;
-    }
-  }, [q, category, minPrice, maxPrice, sort]);
+  const categories = useCategories();
+  const result = useProducts({ q, category, minPrice, maxPrice, sort, page, limit: PAGE_SIZE, onSale });
+  const meta = result.data?.meta;
+  const items = result.data?.items;
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const currentPage = Math.min(page, totalPages);
-  const visible = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  // A bookmarked page number that no longer exists (e.g. fewer products now): go to the last page.
+  useEffect(() => {
+    if (meta && page > meta.totalPages && meta.total > 0) {
+      const next = new URLSearchParams(params.toString());
+      if (meta.totalPages > 1) next.set("page", String(meta.totalPages));
+      else next.delete("page");
+      router.replace(`${pathname}?${next.toString()}`, { scroll: false });
+    }
+  }, [meta, page, params, pathname, router]);
+
   const values: FilterValues = { category, minPrice, maxPrice };
-  const title = q ? `Results for "${q}"` : category ? (getCategoryBySlug(category)?.name ?? "Products") : "All products";
+  const categoryName = categories.data?.find((c) => c.slug === category)?.name;
+  const title = q
+    ? `Results for "${q}"`
+    : category
+      ? (categoryName ?? "Products")
+      : onSale
+        ? "Hot deals"
+        : "All products";
 
   const filters = <ProductFilters key={`${category}-${minPrice}-${maxPrice}`} values={values} onChange={(v) => update({ ...v })} />;
 
@@ -87,7 +81,7 @@ export function ProductListing() {
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-bold">{title}</h1>
-            <p className="text-sm text-muted-foreground">{filtered.length} products</p>
+            <p className="text-sm text-muted-foreground" aria-live="polite">{meta ? `${meta.total} ${meta.total === 1 ? "product" : "products"}` : "\u00a0"}</p>
           </div>
           <div className="flex items-center gap-2">
             <Sheet>
@@ -108,14 +102,22 @@ export function ProductListing() {
                 onChange={(e) => update({ sort: e.target.value === "newest" ? "" : e.target.value })}
                 className="h-9 rounded-lg border bg-background px-3 text-sm"
               >
-                {SORTS.map((s) => (
+                {PRODUCT_SORTS.map((s) => (
                   <option key={s.value} value={s.value}>{s.label}</option>
                 ))}
               </select>
             </label>
           </div>
         </div>
-        {visible.length === 0 ? (
+        {result.isPending ? (
+          <ProductGridSkeleton count={PAGE_SIZE} />
+        ) : result.isError ? (
+          <ErrorState
+            title="Could not load products"
+            description={result.error.message}
+            onRetry={() => result.refetch()}
+          />
+        ) : items && items.length === 0 ? (
           <EmptyState
             title="No products found"
             description="Try a different search or clear your filters."
@@ -123,10 +125,14 @@ export function ProductListing() {
             actionHref="/products"
           />
         ) : (
-          <>
-            <ProductGrid products={visible} />
-            <Pagination page={currentPage} totalPages={totalPages} onPageChange={(n) => update({ page: n === 1 ? "" : String(n) })} />
-          </>
+          <div className={result.isPlaceholderData ? "opacity-60 transition-opacity" : "transition-opacity"}>
+            <ProductGrid products={items ?? []} />
+            <Pagination
+              page={meta?.page ?? 1}
+              totalPages={meta?.totalPages ?? 1}
+              onPageChange={(n) => update({ page: n === 1 ? "" : String(n) })}
+            />
+          </div>
         )}
       </div>
     </div>

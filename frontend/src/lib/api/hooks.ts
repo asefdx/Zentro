@@ -77,15 +77,10 @@ function useCartMutation<V>(fn: (v: V) => Promise<Cart>) {
   });
 }
 
-/**
- * TEMPORARY BRIDGE (until Phase 11): the product pages still use mock data, whose ids are not real.
- * Mock and database slugs are generated the same way, so the real product is looked up by slug.
- */
 export function useAddToCart() {
-  return useCartMutation(async (v: { slug: string; quantity: number }) => {
-    const product = await api<{ id: string }>(`/products/slug/${encodeURIComponent(v.slug)}`);
-    return api<Cart>("/cart", { method: "POST", json: { productId: product.id, quantity: v.quantity } });
-  });
+  return useCartMutation((v: { productId: string; quantity: number }) =>
+    api<Cart>("/cart", { method: "POST", json: v }),
+  );
 }
 
 export function useUpdateCartItem() {

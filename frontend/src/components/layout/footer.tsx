@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Logo } from "./logo";
-import { categories } from "@/lib/mock-data";
+import { CategoryLinks } from "./category-links";
 
 export function Footer() {
   return (
@@ -14,15 +14,7 @@ export function Footer() {
         </div>
         <div>
           <h3 className="mb-3 text-sm font-semibold">Shop</h3>
-          <ul className="space-y-2 text-sm text-muted-foreground">
-            {categories.slice(0, 5).map((c) => (
-              <li key={c.id}>
-                <Link href={`/products?category=${c.slug}`} className="hover:text-primary">
-                  {c.name}
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <CategoryLinks variant="footer" limit={5} />
         </div>
         <div>
           <h3 className="mb-3 text-sm font-semibold">Account</h3>
@@ -42,8 +34,7 @@ export function Footer() {
         </div>
       </div>
       <div className="border-t py-4 text-center text-xs text-muted-foreground">
-        © ZENTRO. All rights reserved. Photos provided by{" "}
-        <a href="https://www.pexels.com" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary">Pexels</a>.
+        © ZENTRO. All rights reserved.
       </div>
     </footer>
   );

@@ -22,6 +22,7 @@ describe('AuthService', () => {
     findByEmailWithPassword: ReturnType<typeof vi.fn>;
     findById: ReturnType<typeof vi.fn>;
     createCustomer: ReturnType<typeof vi.fn>;
+    changePassword: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(() => {
@@ -29,6 +30,7 @@ describe('AuthService', () => {
       findByEmailWithPassword: vi.fn(),
       findById: vi.fn(),
       createCustomer: vi.fn(),
+      changePassword: vi.fn(),
     };
     jwt = new JwtService({ secret: SECRET, signOptions: { expiresIn: '1h' } });
     service = new AuthService(users as unknown as UsersService, jwt);
@@ -136,6 +138,66 @@ describe('AuthService', () => {
       await expect(attempt).rejects.toThrow(INVALID_CREDENTIALS_MESSAGE);
       // Timing protection: a compare against the dummy hash happened.
       expect(compare).toHaveBeenCalled();
+    });
+  });
+
+  describe('token version', () => {
+    const decode = (token: string) =>
+      jwt.decode<{ sub: string; tv: number }>(token);
+
+    it('puts the user tokenVersion in the token and keeps it out of the result', async () => {
+      const hash = await bcrypt.hash('correct-horse-battery', 4);
+      users.findByEmailWithPassword.mockResolvedValue({
+        ...safeUser,
+        password: hash,
+        tokenVersion: 3,
+      });
+
+      const result = await service.login({
+        email: 'rahim@example.com',
+        password: 'correct-horse-battery',
+      });
+
+      expect(decode(result.accessToken).tv).toBe(3);
+      expect(result.user).not.toHaveProperty('tokenVersion');
+      expect(result.user).not.toHaveProperty('password');
+    });
+
+    it('registers with version 0', async () => {
+      users.createCustomer.mockResolvedValue(safeUser);
+      const result = await service.register({
+        name: 'Rahim Uddin',
+        email: 'rahim@example.com',
+        password: 'correct-horse-battery',
+      });
+      expect(decode(result.accessToken).tv).toBe(0);
+    });
+
+    it('changePassword returns a fresh token carrying the NEW version', async () => {
+      users.changePassword.mockResolvedValue(4);
+
+      const result = await service.changePassword(
+        safeUser,
+        'old-password-1',
+        'new-password-1',
+      );
+
+      expect(users.changePassword).toHaveBeenCalledWith(
+        safeUser.id,
+        'old-password-1',
+        'new-password-1',
+      );
+      expect(decode(result.accessToken)).toMatchObject({
+        sub: safeUser.id,
+        tv: 4,
+      });
+    });
+
+    it('changePassword issues no token when the password change is rejected', async () => {
+      users.changePassword.mockRejectedValue(new Error('wrong current'));
+      await expect(
+        service.changePassword(safeUser, 'bad', 'new-password-1'),
+      ).rejects.toThrow('wrong current');
     });
   });
 });

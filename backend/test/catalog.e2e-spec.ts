@@ -194,6 +194,16 @@ describe('Categories and products (e2e)', () => {
       expect(desc.body.data.map((p: { price: string }) => Number(p.price))).toEqual([1200, 600, 200]);
     });
 
+    it('onSale=true returns only products with an original price', async () => {
+      const res = await list('onSale=true');
+      expect(res.status).toBe(200);
+      expect(names(res)).toEqual([`Phone ${RUN}`]);
+      expect(res.body.data.every((p: { compareAtPrice: string | null }) => p.compareAtPrice !== null)).toBe(true);
+      // onSale=false means "no filter"
+      expect((await list('onSale=false')).body.meta.total).toBe(3);
+      expect((await list('onSale=maybe')).status).toBe(400);
+    });
+
     it('filters by price range', async () => {
       const res = await list('minPrice=300&maxPrice=700');
       expect(names(res)).toEqual([`Mid Cable ${RUN}`]);

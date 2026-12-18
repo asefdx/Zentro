@@ -31,7 +31,7 @@ Lists return `{ data: [...], meta: { page, limit, total, totalPages } }`; single
 | Method & path | Notes |
 |---|---|
 | `GET /api/categories` | All categories sorted by name, each with `_count.products` (active products only). |
-| `GET /api/products` | Active products only. Query (all optional): `page` (default 1), `limit` (1–50, default 12), `q` (searches name + description, case-insensitive, `%`/`_` matched literally), `category` (slug), `minPrice`, `maxPrice`, `sort` = `newest` (default) \| `price-asc` \| `price-desc` \| `name`. Unknown params, bad values, or `minPrice > maxPrice` → 400. |
+| `GET /api/products` | Active products only. Query (all optional): `page` (default 1), `limit` (1–50, default 12), `q` (searches name + description, case-insensitive, `%`/`_` matched literally), `category` (slug), `minPrice`, `maxPrice`, `onSale=true` (only products that have a struck-through original price; `false` = no filter), `sort` = `newest` (default) \| `price-asc` \| `price-desc` \| `name`. Unknown params, bad values, or `minPrice > maxPrice` → 400. |
 | `GET /api/products/slug/:slug` | One active product; 404 if missing or inactive. |
 | `GET /api/products/:id` | Same by UUID; 400 if the id is not a UUID. |
 
@@ -88,7 +88,7 @@ All routes need a signed-in user.
 | Method & path | Body | Notes |
 |---|---|---|
 | `PATCH /api/users/me` | `{ name?, phone? }` | `phone: null` removes the number. **Only** name and phone: `email`, `role`, `password`, `id` are rejected with 400. Returns the user (never the password hash). |
-| `PATCH /api/users/me/password` | `{ currentPassword, newPassword }` | New password 8–72 chars and different from the current one. A wrong current password is **400** (not 401, the person is signed in). 5/min. |
+| `PATCH /api/users/me/password` | `{ currentPassword, newPassword }` | New password 8–72 chars and different from the current one. A wrong current password is **400** (not 401, the person is signed in). 5/min. **Signs out every other device** (their cookies get 401); the response sets a fresh cookie so this device stays signed in. |
 | `GET /api/addresses` | — | My saved addresses (`id, recipientName, phone, division, district, area, streetAddress`). |
 | `POST /api/addresses` | same fields as the checkout address | Max **5** per customer (409 on the 6th). |
 | `PATCH /api/addresses/:id` | any subset of the fields | Each sent field is validated like on create. |

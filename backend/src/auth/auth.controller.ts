@@ -22,6 +22,7 @@ import {
 import { Throttle } from '@nestjs/throttler';
 import type { CookieOptions, Response } from 'express';
 import type { SafeUser } from '../users/users.service.js';
+import { authCookieOptions, setAuthCookie } from './auth-cookie.js';
 import { AUTH_COOKIE_NAME } from './auth.constants.js';
 import { AuthResult, AuthService } from './auth.service.js';
 import { CurrentUser } from './decorators/current-user.decorator.js';
@@ -100,27 +101,10 @@ export class AuthController {
   }
 
   private setAuthCookie(res: Response, result: AuthResult): void {
-    res.cookie(AUTH_COOKIE_NAME, result.accessToken, {
-      ...this.cookieOptions(),
-      maxAge: result.expiresInMs,
-    });
+    setAuthCookie(res, this.config, result.accessToken, result.expiresInMs);
   }
 
-  /**
-   * httpOnly: JavaScript cannot read the cookie (XSS cannot steal the token).
-   * secure: HTTPS only in production. sameSite: lax by default; "none" (requires
-   * secure) is only for a frontend and backend on different sites.
-   */
   private cookieOptions(): CookieOptions {
-    const sameSite = (
-      this.config.get<string>('COOKIE_SAME_SITE') ?? 'lax'
-    ).toLowerCase() as 'lax' | 'strict' | 'none';
-    const production = this.config.get<string>('NODE_ENV') === 'production';
-    return {
-      httpOnly: true,
-      secure: production || sameSite === 'none',
-      sameSite,
-      path: '/',
-    };
+    return authCookieOptions(this.config);
   }
 }

@@ -1,11 +1,9 @@
-/** Formats a number as Bangladeshi Taka, e.g. ৳1,299 */
-export function formatBDT(amount: number): string {
-  return `৳${new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(amount)}`;
-}
-
-export function discountPercent(price: number, compareAtPrice?: number): number {
-  if (!compareAtPrice || compareAtPrice <= price) return 0;
-  return Math.round(((compareAtPrice - price) / compareAtPrice) * 100);
+/** Percentage off, for display only. Takes API money strings; 0 when there is no real discount. */
+export function discountPercent(price: string | number, compareAtPrice?: string | number | null): number {
+  const p = Number(price);
+  const c = Number(compareAtPrice);
+  if (!compareAtPrice || !(c > p)) return 0;
+  return Math.round(((c - p) / c) * 100);
 }
 
 /**

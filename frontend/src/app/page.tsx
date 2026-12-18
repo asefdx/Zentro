@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { ArrowRight, Banknote, Headphones, ShieldCheck, Truck } from "lucide-react";
-import { ProductGrid } from "@/components/product/product-grid";
+import { CategoryGrid } from "@/components/home/category-grid";
+import { ProductSection } from "@/components/home/product-section";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { categories, products } from "@/lib/mock-data";
 
 const perks = [
   { icon: Truck, title: "Nationwide delivery", text: "To every district in Bangladesh" },
@@ -13,9 +13,6 @@ const perks = [
 ];
 
 export default function HomePage() {
-  const deals = products.filter((p) => p.compareAtPrice).slice(0, 8);
-  const popular = [...products].sort((a, b) => b.reviewCount - a.reviewCount).slice(0, 8);
-
   return (
     <div className="mx-auto max-w-7xl space-y-12 px-4 py-6">
       <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary to-orange-400 px-6 py-12 text-primary-foreground sm:px-12 sm:py-16">
@@ -52,33 +49,11 @@ export default function HomePage() {
         ))}
       </section>
 
-      <section aria-labelledby="shop-by-category">
-        <h2 id="shop-by-category" className="mb-4 text-xl font-bold">Shop by category</h2>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
-          {categories.map((c) => (
-            <Link
-              key={c.id}
-              href={`/products?category=${c.slug}`}
-              className="rounded-2xl border bg-card p-4 text-center text-sm font-medium transition-colors hover:border-primary hover:bg-accent hover:text-accent-foreground"
-            >
-              {c.name}
-            </Link>
-          ))}
-        </div>
-      </section>
+      <CategoryGrid />
 
-      <section aria-labelledby="deals">
-        <div className="mb-4 flex items-end justify-between">
-          <h2 id="deals" className="text-xl font-bold">Hot deals</h2>
-          <Link href="/products" className="text-sm font-medium text-primary hover:underline">View all</Link>
-        </div>
-        <ProductGrid products={deals} />
-      </section>
+      <ProductSection id="deals" title="Hot deals" filters={{ onSale: true, limit: 8 }} viewAllHref="/products?onSale=true" />
 
-      <section aria-labelledby="popular">
-        <h2 id="popular" className="mb-4 text-xl font-bold">Popular right now</h2>
-        <ProductGrid products={popular} />
-      </section>
+      <ProductSection id="new-arrivals" title="New arrivals" filters={{ limit: 8 }} viewAllHref="/products" />
     </div>
   );
 }

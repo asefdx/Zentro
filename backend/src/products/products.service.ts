@@ -175,7 +175,7 @@ export class ProductsService {
   }
 
   private async list(query: ProductQueryDto, base: Prisma.ProductWhereInput) {
-    const { page, limit, q, category, minPrice, maxPrice, sort } = query;
+    const { page, limit, q, category, minPrice, maxPrice, onSale, sort } = query;
     if (minPrice !== undefined && maxPrice !== undefined && minPrice > maxPrice) {
       throw new BadRequestException('minPrice cannot be greater than maxPrice');
     }
@@ -186,6 +186,8 @@ export class ProductsService {
       ...(minPrice !== undefined || maxPrice !== undefined
         ? { price: { gte: minPrice, lte: maxPrice } }
         : {}),
+      // compareAtPrice is only ever stored when it is higher than price, so "has one" = "on sale".
+      ...(onSale ? { compareAtPrice: { not: null } } : {}),
       ...(q
         ? {
             OR: [

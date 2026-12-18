@@ -94,6 +94,22 @@ describe('ProductsService.update price validation', () => {
 });
 
 describe('ProductsService.list', () => {
+  it('onSale=true only asks for products that have a compareAtPrice', async () => {
+    const { service, prisma } = setup();
+    prisma.$transaction.mockResolvedValue([0, []]);
+    await service.findAllPublic({ page: 1, limit: 12, sort: 'newest', onSale: true });
+    expect(prisma.product.count).toHaveBeenCalledWith({
+      where: { isActive: true, compareAtPrice: { not: null } },
+    });
+  });
+
+  it('without onSale (or with false) there is no compareAtPrice condition', async () => {
+    const { service, prisma } = setup();
+    prisma.$transaction.mockResolvedValue([0, []]);
+    await service.findAllPublic({ page: 1, limit: 12, sort: 'newest', onSale: false });
+    expect(prisma.product.count).toHaveBeenCalledWith({ where: { isActive: true } });
+  });
+
   it('rejects minPrice greater than maxPrice', async () => {
     const { service } = setup();
     await expect(

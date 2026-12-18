@@ -3,6 +3,7 @@ import { Menu } from "lucide-react";
 import { Logo } from "./logo";
 import { SearchBar } from "./search-bar";
 import { CategoryNavigation } from "./category-navigation";
+import { CategoryLinks } from "./category-links";
 import { CartButton } from "@/components/product/cart-button";
 import { AdminMobileLink, UserMenu } from "./user-menu";
 import { Button } from "@/components/ui/button";
@@ -13,7 +14,6 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import { categories } from "@/lib/mock-data";
 
 export function Navbar() {
   return (
@@ -34,18 +34,9 @@ export function Navbar() {
             <SheetHeader>
               <SheetTitle>Categories</SheetTitle>
             </SheetHeader>
-            <ul className="flex flex-col gap-1 px-4">
-              {categories.map((c) => (
-                <li key={c.id}>
-                  <Link
-                    href={`/products?category=${c.slug}`}
-                    className="block rounded-lg px-3 py-2 hover:bg-accent"
-                  >
-                    {c.name}
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <div className="px-4">
+              <CategoryLinks variant="menu" />
+            </div>
             <div className="mt-4 flex flex-col gap-1 border-t px-4 pt-4">
               <Link href="/login" className="rounded-lg px-3 py-2 hover:bg-accent">Login / Register</Link>
               <Link href="/account" className="rounded-lg px-3 py-2 hover:bg-accent">My account</Link>

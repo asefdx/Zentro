@@ -34,6 +34,8 @@ describe('Customer account (e2e)', () => {
   const as = (who: string, r: request.Test) => r.set('Cookie', cookies[who]);
   const stock = async () => (await prisma.product.findUniqueOrThrow({ where: { id: productId } })).stock;
 
+  const cookieFrom = (res: request.Response) => (res.headers['set-cookie'] as unknown as string[])[0].split(';')[0];
+
   async function login(email: string, password: string) {
     return http().post('/api/auth/login').send({ email, password });
   }
@@ -146,10 +148,57 @@ describe('Customer account (e2e)', () => {
     it('changes the password: the new one signs in, the old one no longer does', async () => {
       const res = await as('bob', http().patch('/api/users/me/password')).send({ currentPassword: PASSWORD, newPassword: NEW });
       expect(res.status).toBe(200);
+      cookies.bob = cookieFrom(res);
       expect((await login(emails[1], NEW)).status).toBe(200);
       expect((await login(emails[1], PASSWORD)).status).toBe(401);
       // restore, so later tests that rely on the original password are unaffected
-      await as('bob', http().patch('/api/users/me/password')).send({ currentPassword: NEW, newPassword: PASSWORD });
+      const restored = await as('bob', http().patch('/api/users/me/password')).send({ currentPassword: NEW, newPassword: PASSWORD });
+      expect(restored.status).toBe(200);
+      cookies.bob = cookieFrom(restored);
+    });
+
+    it('signs out every OTHER device, but keeps this one signed in', async () => {
+      // two devices = two sessions of the same user
+      const otherDevice = cookieFrom(await login(emails[1], PASSWORD));
+      const thisDevice = cookies.bob;
+      expect((await http().get('/api/auth/me').set('Cookie', otherDevice)).status).toBe(200);
+
+      const res = await http()
+        .patch('/api/users/me/password')
+        .set('Cookie', thisDevice)
+        .send({ currentPassword: PASSWORD, newPassword: NEW });
+      expect(res.status).toBe(200);
+      const fresh = cookieFrom(res);
+
+      // the other device's old token is rejected, and so is this device's old token
+      expect((await http().get('/api/auth/me').set('Cookie', otherDevice)).status).toBe(401);
+      expect((await http().get('/api/auth/me').set('Cookie', thisDevice)).status).toBe(401);
+      // this device got a fresh cookie and still works
+      const me = await http().get('/api/auth/me').set('Cookie', fresh);
+      expect(me.status).toBe(200);
+      expect(me.body.data.email).toBe(emails[1]);
+      expect(me.body.data.tokenVersion).toBeUndefined();
+
+      // a login after the change works and is valid too
+      const again = cookieFrom(await login(emails[1], NEW));
+      expect((await http().get('/api/auth/me').set('Cookie', again)).status).toBe(200);
+
+      // a rejected attempt (wrong current password) must NOT sign anyone out
+      const rejected = await http().patch('/api/users/me/password').set('Cookie', fresh).send({ currentPassword: 'wrong-password-1', newPassword: PASSWORD });
+      expect(rejected.status).toBe(400);
+      expect((await http().get('/api/auth/me').set('Cookie', again)).status).toBe(200);
+
+      // restore the original password for the tests after this one
+      const restored = await http().patch('/api/users/me/password').set('Cookie', fresh).send({ currentPassword: NEW, newPassword: PASSWORD });
+      expect(restored.status).toBe(200);
+      cookies.bob = cookieFrom(restored);
+      expect((await http().get('/api/auth/me').set('Cookie', again)).status).toBe(401);
+    });
+
+    it('a profile update does NOT sign out other devices', async () => {
+      const otherDevice = cookieFrom(await login(emails[1], PASSWORD));
+      expect((await as('bob', http().patch('/api/users/me')).send({ name: 'Bob Renamed' })).status).toBe(200);
+      expect((await http().get('/api/auth/me').set('Cookie', otherDevice)).status).toBe(200);
     });
   });
 

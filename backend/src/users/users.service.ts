@@ -40,6 +40,14 @@ export class UsersService {
     return this.prisma.user.findUnique({ where: { email } });
   }
 
+  /** For the JWT strategy only: the safe user plus the current token version. */
+  async findForAuth(id: string): Promise<(SafeUser & { tokenVersion: number }) | null> {
+    return this.prisma.user.findUnique({
+      where: { id },
+      select: { ...SAFE_USER_SELECT, tokenVersion: true },
+    });
+  }
+
   findById(id: string): Promise<SafeUser | null> {
     return this.prisma.user.findUnique({
       where: { id },
@@ -76,8 +84,11 @@ export class UsersService {
   /**
    * Changes the password after checking the current one. A wrong current password is a 400 (not
    * 401), because the person IS signed in: a 401 would make the app think the session expired.
+   *
+   * Also raises `tokenVersion`, which signs out every other device. Returns the new version so the
+   * caller can give THIS device a fresh token.
    */
-  async changePassword(id: string, currentPassword: string, newPassword: string): Promise<void> {
+  async changePassword(id: string, currentPassword: string, newPassword: string): Promise<number> {
     const user = await this.prisma.user.findUnique({ where: { id }, select: { password: true } });
     if (!user || !(await bcrypt.compare(currentPassword, user.password))) {
       throw new BadRequestException('Your current password is incorrect');
@@ -85,9 +96,11 @@ export class UsersService {
     if (currentPassword === newPassword) {
       throw new BadRequestException('Choose a new password that is different from the current one');
     }
-    await this.prisma.user.update({
+    const updated = await this.prisma.user.update({
       where: { id },
-      data: { password: await bcrypt.hash(newPassword, BCRYPT_ROUNDS) },
+      data: { password: await bcrypt.hash(newPassword, BCRYPT_ROUNDS), tokenVersion: { increment: 1 } },
+      select: { tokenVersion: true },
     });
+    return updated.tokenVersion;
   }
 }

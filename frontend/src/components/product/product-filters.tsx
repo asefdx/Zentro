@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { categories } from "@/lib/mock-data";
+import { useCategories } from "@/lib/api/catalog";
 
 export interface FilterValues {
   category: string;
@@ -20,6 +20,21 @@ export function ProductFilters({
 }) {
   const [min, setMin] = useState(values.minPrice);
   const [max, setMax] = useState(values.maxPrice);
+  const [error, setError] = useState("");
+  const { data: categories = [] } = useCategories();
+
+  function apply() {
+    const lo = min === "" ? null : Number(min);
+    const hi = max === "" ? null : Number(max);
+    if ((lo !== null && (!Number.isFinite(lo) || lo < 0)) || (hi !== null && (!Number.isFinite(hi) || hi < 0))) {
+      setError("Enter a valid price.");
+    } else if (lo !== null && hi !== null && lo > hi) {
+      setError("Minimum price cannot be higher than maximum.");
+    } else {
+      setError("");
+      onChange({ ...values, minPrice: min, maxPrice: max });
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -49,7 +64,8 @@ export function ProductFilters({
           <span aria-hidden>–</span>
           <Input type="number" min={0} inputMode="numeric" placeholder="Max" aria-label="Maximum price" value={max} onChange={(e) => setMax(e.target.value)} />
         </div>
-        <Button className="mt-2 w-full" variant="outline" onClick={() => onChange({ ...values, minPrice: min, maxPrice: max })}>
+        {error && <p role="alert" className="mt-2 text-sm text-destructive">{error}</p>}
+        <Button className="mt-2 w-full" variant="outline" onClick={apply}>
           Apply
         </Button>
       </div>

@@ -31,6 +31,8 @@ export function ProductImage({
       fill
       sizes={sizes}
       priority={priority}
+      // Our own static placeholder is an SVG: the image optimizer refuses SVGs, and it needs no resizing.
+      unoptimized={src.endsWith(".svg")}
       onError={() => setFailed(true)}
       className="object-cover transition-transform duration-300 group-hover:scale-105"
     />

@@ -1,28 +1,38 @@
+/** Shapes returned by the public catalogue API (`GET /api/categories`, `GET /api/products`). */
+
 export interface Category {
   id: string;
   name: string;
   slug: string;
-  description: string;
+  description: string | null;
+  /** Number of ACTIVE products in the category. */
+  _count?: { products: number };
 }
 
+export interface ProductImageData {
+  id: string;
+  url: string;
+  sortOrder: number;
+}
+
+/** Money values are strings with 2 decimals, e.g. "1150.00". They are only converted for display. */
 export interface Product {
   id: string;
   name: string;
   slug: string;
   description: string;
-  price: number;
-  compareAtPrice?: number;
+  price: string;
+  compareAtPrice: string | null;
   stock: number;
-  categorySlug: string;
-  images: string[];
-  /** Photo attribution for each image (when the source asks for credit). */
-  imageCredits?: ImageCredit[];
-  rating: number;
-  reviewCount: number;
+  category: { id: string; name: string; slug: string };
+  /** Sorted by `sortOrder`; the first one is the main image. May be empty. */
+  images: ProductImageData[];
 }
 
-export interface ImageCredit {
-  photographer: string;
-  photographerUrl: string;
-  sourceUrl: string;
+/** Shown when a product has no uploaded photo. */
+export const PLACEHOLDER_IMAGE = "/placeholder-product.svg";
+
+export function productImageUrls(product: Pick<Product, "images">): string[] {
+  const urls = product.images.map((i) => i.url);
+  return urls.length ? urls : [PLACEHOLDER_IMAGE];
 }

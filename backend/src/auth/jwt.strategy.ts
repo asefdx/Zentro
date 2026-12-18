@@ -9,6 +9,8 @@ import { AUTH_COOKIE_NAME } from './auth.constants.js';
 export interface JwtPayload {
   /** User id. */
   sub: string;
+  /** `User.tokenVersion` when the token was issued. Tokens from before this existed have none (= 0). */
+  tv?: number;
 }
 
 const cookieExtractor = (req: Request): string | null =>
@@ -35,10 +37,12 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   async validate(payload: JwtPayload): Promise<SafeUser> {
-    const user = await this.users.findById(payload.sub);
-    if (!user) {
+    const found = await this.users.findForAuth(payload.sub);
+    // A changed password raised the version: older tokens (other devices) are no longer valid.
+    if (!found || (payload.tv ?? 0) !== found.tokenVersion) {
       throw new UnauthorizedException();
     }
+    const { tokenVersion: _version, ...user } = found;
     return user;
   }
 }

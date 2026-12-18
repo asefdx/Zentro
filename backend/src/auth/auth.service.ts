@@ -56,7 +56,7 @@ export class AuthService {
       }
       throw error;
     }
-    return this.issueToken(user);
+    return this.issueSession(user, 0);
   }
 
   async login(dto: LoginDto): Promise<AuthResult> {
@@ -68,13 +68,31 @@ export class AuthService {
       throw new UnauthorizedException(INVALID_CREDENTIALS_MESSAGE);
     }
 
-    // Drop the password hash before anything leaves this method.
-    const { password: _passwordHash, ...user } = found;
-    return this.issueToken(user);
+    // Drop the password hash (and the internal token version) before anything leaves this method.
+    const { password: _passwordHash, tokenVersion, ...user } = found;
+    return this.issueSession(user, tokenVersion);
   }
 
-  private async issueToken(user: SafeUser): Promise<AuthResult> {
-    const payload: JwtPayload = { sub: user.id };
+  /**
+   * Changes the password, which signs out every other device (tokenVersion goes up), and returns a
+   * fresh session for THIS device so the person stays signed in here.
+   */
+  async changePassword(
+    user: SafeUser,
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<AuthResult> {
+    const version = await this.users.changePassword(
+      user.id,
+      currentPassword,
+      newPassword,
+    );
+    return this.issueSession(user, version);
+  }
+
+  /** Signs a token that is valid only while the user's tokenVersion still equals `tokenVersion`. */
+  async issueSession(user: SafeUser, tokenVersion: number): Promise<AuthResult> {
+    const payload: JwtPayload = { sub: user.id, tv: tokenVersion };
     const accessToken = await this.jwt.signAsync(payload);
     const decoded = this.jwt.decode<{ iat: number; exp: number }>(accessToken);
     return {
